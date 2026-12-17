@@ -55,6 +55,12 @@ def configured(provider):
                 and math.isfinite(rate) and rate>0)
 
 
+def model_client(provider, *, catalog=False):
+    # Let HTTPX use the configured HTTPS proxy for OpenAI. Keep TLS verification on.
+    timeout=httpx.Timeout(25 if catalog else 80, connect=20)
+    return httpx.Client(timeout=timeout, trust_env=provider=='OPENAI', follow_redirects=False)
+
+
 def invoke(provider,skill,data,role):
     if not configured(provider):return None
     key=os.environ[provider+'_API_KEY']
@@ -90,7 +96,7 @@ def invoke(provider,skill,data,role):
     tokens=0
     result=None
     try:
-        with httpx.Client(timeout=httpx.Timeout(80,connect=12),trust_env=False) as client:
+        with model_client(provider) as client:
             response=client.post(HOST[provider]+'/chat/completions',headers={'Authorization':'Bearer '+key},json=body)
         if response.is_error:
             status='HTTP '+str(response.status_code)

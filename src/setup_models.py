@@ -1,7 +1,7 @@
 """Interactive terminal only. No key or provider error payload is persisted."""
 import getpass,os,sys,re,math
 import httpx
-from .agents import HOST
+from .agents import HOST,model_client
 
 HINTS={
     400:'请求格式或参数不兼容',401:'鉴权失败，请核对密钥和平台',402:'请核对余额',
@@ -10,7 +10,7 @@ HINTS={
 
 def catalog(provider,key):
     try:
-        with httpx.Client(timeout=12,trust_env=False) as cli:
+        with model_client(provider,catalog=True) as cli:
             res=cli.get(HOST[provider]+'/models',headers={'Authorization':'Bearer '+key})
         if res.status_code!=200:
             return [],f'HTTP {res.status_code} '+HINTS.get(res.status_code,'平台未返回目录')
@@ -22,8 +22,9 @@ def catalog(provider,key):
             chat=[v for v in chat if re.match(r'^(gpt-|o[1-9])',v)]
         chat.sort(key=lambda v:(bool(re.search(r'-\d{4}-\d\d-\d\d$',v)),v))
         return chat,('已读取目录，仍需测试对话权限' if chat else '未找到可识别的对话模型')
-    except httpx.TimeoutException:return [],'连接或读取超时'
-    except httpx.TransportError:return [],'连接失败，请检查直连网络'
+    except httpx.ConnectTimeout:return [],'连接超时，请检查系统代理或网络' if provider=='OPENAI' else '连接超时，请检查直连网络'
+    except httpx.TimeoutException:return [],'已连接但平台响应超时'
+    except httpx.TransportError:return [],'连接失败，请检查网络和证书'
     except (ValueError,TypeError,KeyError,AttributeError):return [],'目录格式异常'
 
 def choose_model(ids,answer):

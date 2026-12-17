@@ -37,3 +37,14 @@ def test_sec_point_in_time():
     assert sec(doc,'2026-11-10')['revenue']==1
     with pytest.raises(ValueError):sec(doc,'2026-10-30')
     with pytest.raises(StopIteration):sec(doc,'2026-11-11')
+
+@pytest.mark.parametrize('provider,proxy',[('OPENAI',True),('DEEPSEEK',False),('MOONSHOT',False)])
+def test_provider_transport(provider,proxy):
+    from src.agents import model_client
+    with patch('httpx.Client') as client:
+        for catalog_mode in [True,False]:
+            model_client(provider,catalog=catalog_mode)
+            options=client.call_args.kwargs
+            assert options['trust_env'] is proxy
+            assert options['follow_redirects'] is False
+            assert options.get('verify',True) is True
