@@ -13,6 +13,8 @@ def initial():
     return dict(cash=CAPITAL,positions={},peak=CAPITAL,fills=[],nav=CAPITAL,drawdown=0,curve=[])
 
 def mark(book,px,fx):
+    if any(not all(isfinite(v) and v>0 for v in (px.get(t,0),fx.get(t,0))) for t in book["positions"]):
+        raise ValueError('缺少有效价格或汇率')
     for t,p in book["positions"].items():
         if not all(isfinite(v) and v>0 for v in (px[t],fx[t])):raise ValueError('缺少有效价格或汇率')
         p['value']=round(p['qty']*px[t]*fx[t],2)

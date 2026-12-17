@@ -109,8 +109,9 @@ def scan(mode):
                     found=[r for r in backup if r["m"]==c["m"]]
                     rows.extend(found)
                     c.update(hits=len(found),error=c["error"]+" · 备用名单")
+    medians={m:statistics.median(a['ch'] for a in rows if a['m']==m) for m in {r['m'] for r in rows}}
     for r in rows:
-        median=statistics.median(a["ch"] for a in rows if a["m"]==r["m"])
+        median=medians[r['m']]
         r["relative"]=round(r["ch"]-median,2)
         r["attention"]=round(abs(r["relative"])+min(5,r["vol"] or 0),2)
     rows.sort(key=lambda r:-r["attention"])

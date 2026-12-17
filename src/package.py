@@ -3,6 +3,9 @@ from pathlib import Path
 import subprocess,zipfile,re,os,tempfile
 root=Path(__file__).resolve().parents[1]
 target=root.parent/'EMF27E032-aic.zip'
+if target.exists():
+    target=root.parent/('build-'+subprocess.check_output(['git','-c','safe.directory='+root.as_posix(),'-C',str(root),'rev-parse','--short','HEAD']).decode().strip())/target.name
+    target.parent.mkdir(exist_ok=True)
 def git(where,*args):
     return subprocess.check_output(['git','-c','safe.directory='+where.as_posix(),'-C',str(where),*args])
 def sensitive(data):
@@ -33,3 +36,4 @@ if __name__=='__main__':
         print('ZIP verified:',len(tracked),'files + full .git, commits:',git(copy,'rev-list','--count','HEAD').decode().strip())
         if target.exists():raise FileExistsError(target)
         zpath.replace(target)
+        print(target)

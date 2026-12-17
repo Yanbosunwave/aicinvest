@@ -9,6 +9,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field
 from typing import Literal
 import secrets,time,threading
+from . import paper,agents
+from .sessions import enrich
 
 app=FastAPI(docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
@@ -52,6 +54,7 @@ def run(mode='live',slot='manual'):
                 log(c,'恢复','复用已核验行情')
             else:
                 snap=scan(mode)
+                if snap['mode']=='live' and snap['rows']:enrich(snap)
                 put(c,'checkpoint',dict(key=key,rev=revision,time=time.time(),hash=freeze(snap)))
             if not snap['rows']:
                 put(c,'checkpoint',{})
@@ -60,16 +63,22 @@ def run(mode='live',slot='manual'):
             out=summarize(snap)
             out.update(slot=slot,version=revision)
             from .brief import write_brief
-            write_brief(out)
-            freeze(out)
             c.execute('BEGIN IMMEDIATE')
             if read(c,'lease')['id']!=owner:
                 c.rollback()
                 return
+            forward=read(c,'paper',paper.empty())
+            paper.advance(forward,out,now())
+            put(c,'paper',forward)
+            write_brief(out)
+            freeze(out)
+            if any(co['voices'] for co in out['companies']):
+                put(c,'last_review',dict(at=snap['at'],hash=out['hash'],companies=out['companies']))
             put(c,'live',out)
             put(c,key,out['hash'])
             put(c,'checkpoint',{})
-            log(c,'完成',slot+' · '+str(len(snap['rows']))+' 家 · '+out['hash'][:12])
+            n=sum(len(co['voices']) for co in out['companies'])
+            log(c,'完成',f"{slot} · {len(snap['rows'])} 家 · 模型回复 {n}/15 · "+out['hash'][:12])
             c.commit()
         except Exception as e:
             c.rollback()
@@ -90,15 +99,17 @@ def load_view(c,mode):
 def desk(mode:Literal['demo','live']='live'):
     with closing(db()) as c:
         data=load_view(c,mode)
+        previous=read(c,'last_review') if mode=='live' else None
+        forward=paper.public(read(c,'paper',paper.empty()),now())
         decisions=read(c,'decisions',{})
         events=[dict(r) for r in c.execute('select * from events order by id desc limit 16')]
         busy=read(c,'lease',{}).get('until',0)>time.time()
     from .research import CASES
     if data:
-        for comp in data["companies"]:comp["filing"]=CASES[comp["t"]]
+        for comp in data["companies"]:comp.setdefault("filing",CASES[comp["t"]])
     books=replay(decisions)
     for b in books.values():b.update(attribution(b))
-    return dict(nonce=nonce,data=data,events=events,busy=busy,topics=links(),sectors=SECTORS,
+    return dict(nonce=nonce,data=data,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
                 names={t:n for t,(_,n,_) in META.items()},spend=money(),skills=list(SKILLS),
                 models=[k for k in HOST if os.getenv(k+'_API_KEY') and os.getenv('AIC_'+k+'_MODEL') and os.getenv('AIC_'+k+'_MAX_CNY_PER_M')],
                 proposals=proposals(),decisions=decisions,books=books)
@@ -129,6 +140,27 @@ def approve(d:Approval):
         log(c,'合成演练',d.t+' '+d.status)
         c.commit()
     return ds
+
+class PaperApproval(BaseModel):
+    id:str=Field(min_length=64,max_length=64)
+    action:Literal['批准','拒绝','修改']
+    qty:int=Field(strict=True,ge=-10000000,le=10000000)
+
+@app.post('/api/paper/approve')
+def approve_paper(d:PaperApproval):
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        state=read(c,'paper',paper.empty())
+        try:paper.decide(state,d.id,d.action,d.qty,now())
+        except ValueError as exc:raise HTTPException(409,str(exc))
+        put(c,'paper',state)
+        log(c,'模拟审批',d.id[:12]+' '+d.action)
+        c.commit()
+    return {'ok':True}
+
+@app.post('/api/check/{provider}')
+def check_model(provider:Literal['OPENAI','MOONSHOT','DEEPSEEK']):
+    return {'status':agents.probe_one(provider)}
 
 class Question(BaseModel):
     mode:Literal['demo','live']

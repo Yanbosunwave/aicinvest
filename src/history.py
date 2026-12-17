@@ -11,7 +11,7 @@ def get(t):
         j=requests.get(url,headers={'User-Agent':'Mozilla/5.0'},timeout=10).json()['chart']['result'][0]
         if j['meta']['symbol']!=sym:return
         q=j['indicators']['quote'][0]
-        series=[dict(day=datetime.fromtimestamp(ts,TZ).date().isoformat(),ts=ts,p=round(c,4),open=o,vol=v)
+        series=[dict(day=datetime.fromtimestamp(ts,ZoneInfo('America/New_York') if m=='US' else TZ).date().isoformat(),ts=ts,p=round(c,4),open=o,vol=v)
             for ts,c,o,v in zip(j['timestamp'],q['close'],q['open'],q['volume']) if c and o and ts<=now().timestamp()]
         if len(series)<2:return
         last=series[-1]
