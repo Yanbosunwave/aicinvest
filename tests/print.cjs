@@ -4,7 +4,8 @@ const {pathToFileURL}=require('node:url')
  const b=await chromium.launch({channel:'msedge',headless:true})
  try{
  const p=await b.newPage()
- await p.goto(pathToFileURL('report/研究简报.html').href)
- await p.pdf({path:'report/研究简报.pdf',format:'A4',printBackground:true,preferCSSPageSize:true})
+ const base=process.argv[2]==='三个月观察-20261218'?'三个月观察-20261218':'研究简报'
+ await p.goto(pathToFileURL('report/'+base+'.html').href)
+ await p.pdf({path:'report/'+base+'.pdf',format:'A4',printBackground:true,preferCSSPageSize:true})
  }finally{await b.close()}
 })()

@@ -159,6 +159,8 @@ def research(snap):
         record=dict(t=t,filing=snap.get('filings',{}).get(t,CASES[t]),question=question,check=check,stop=stop,voices=[],decision='待核实财报与估值，暂不交易' if r else '缺行情，暂停研究')
         if r and snap['mode']=='live':
             evidence={'filing':record['filing'],'asOf':snap['at'],'stock':{k:v for k,v in r.items() if k!='series'},'peers':[{k:a[k] for k in ('t','ch')} for a in snap['rows'] if a['s']==r['s']][:12],'question':question}
+            if t in snap.get('quarter',{}):
+                evidence['threeMonths']=snap['quarter'][t]
             def worker(spec):
                 if spec[0] in blocked:return None
                 return checked_call(*spec[:2],evidence,spec[2])

@@ -14,6 +14,11 @@ if __name__=='__main__':
         dt=now()
         times=['06:30','07:00','07:35','08:00','16:30','19:30','20:00','20:30']
         if dt.weekday()<5 and dt.strftime('%H:%M')>=times[0]:
+            try:
+                from src.quarter import daily
+                daily()
+            except Exception as exc:
+                print('三个月数据更新未完成',type(exc).__name__)
             run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
         sys.exit()
     port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8765

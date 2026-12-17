@@ -12,6 +12,12 @@ def write_brief(out):
         case=company.get('filing',CASES[t])
         lines.extend(['','## '+t+' · '+company['question'],'',case['period']+'。'+case['facts']+case['calculation'],
             '',case['bull']+case['bear']+company['check'],'','[数据来源]('+case['url']+')'])
+        if t in s.get('quarter',{}):
+            q=s['quarter'][t]
+            p=q['prices']
+            lines.extend(['',f"{q['start']} 至 {q['end']} 原币涨跌 {p['ret']:+.2f}%，相对{q['benchmark']} {p['excess']:+.2f} 个百分点，最大回撤 {p['dd']:.2f}%。历史表 {q['panel'][:12]}。"])
+            c=q['cash']
+            if c:lines.append(f"截至 {c['period']} 四季自由现金流 {c['ttm']:.2f} 亿{c['unit']}。[季报]({c['report']}) · [年报]({c['annual']})")
         lines.extend(['','复核结果　'+company['decision']])
         if not company['voices']:lines.extend(['','没有付费模型复核结果。'])
         for v in company['voices']:lines.extend(['',v['role']+'（'+v['model']+'）',v['text']])

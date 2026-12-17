@@ -4,6 +4,7 @@ import * as ec from 'echarts'
 import './style.css'
 import './brief.css'
 import './terminal.css'
+import {Quarter,PanelLink,usePanel} from './Quarter'
 import {Sidebar,Icon} from './Terminal'
 import {Briefing,Hearing,current,reviewStatus} from './Briefing'
 const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理']
@@ -21,6 +22,7 @@ function App(){
   document.documentElement.dataset.theme=dark?'night':'day'
   localStorage.setItem('aic-style',dark?'night':'day')
  },[dark])
+ const panel=usePanel()
  const [ticker,pick]=useState('')
  const [page,go]=useState(0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
  const activeMode=useRef(mode)
@@ -62,12 +64,14 @@ function App(){
  {!demo&&data&&d.canResume&&reviewOpen&&data.companies.some((c:any)=>c.voices.length<5)&&<button title="20 分钟内按需补审，按模型实际调用计费" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐审议</button>}
  {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
+ {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
+ {!demo&&panel&&page==2&&<Quarter p={panel}/>}
  {!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
  {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}
  {page==0&&<Briefing d={d} rows={rows} books={b} go={go} inspect={(t:string)=>{pick(t);go(4)}} find={(term:string,m:string)=>{f(term);scopeTo(m);go(1)}}/>}
  {page==4&&<Hearing d={d} ticker={ticker} pick={pick} rows={rows} go={go}/>}
  {page==1&&<article><input placeholder="搜索名称、代码、产业、池外" value={filter} onChange={e=>f(e.target.value)}/><select value={scope} onChange={e=>scopeTo(e.target.value)}><option value="">全部市场</option>{Object.keys(market).map(m=><option value={m} key={m}>{market[m]}</option>)}</select><button className="soft" onClick={()=>{f('');scopeTo('')}}>清除筛选</button><small>{list.length} 项 · 名称匹配待复核，日期按交易所当地时间显示</small>{table(list.slice(0,500))}{list.length>500&&<p>显示前 500 项，请筛选。</p>}</article>}
- {page==2&&<><article>{sectorChart}</article><h3>共同风险传导 · 待验证假设</h3>{Object.entries(d.topics).map(([a,ts]:any)=><article key={a}><b>{a}</b><p>{ts.map((t:string)=>d.names[t]).join('　')}</p></article>)}</>}
+ {page==2&&<><article><h3>本轮行情 · 行业平均涨跌幅</h3>{sectorChart}</article><h3>共同风险传导 · 待验证假设</h3>{Object.entries(d.topics).map(([a,ts]:any)=><article key={a}><b>{a}</b><p>{ts.map((t:string)=>d.names[t]).join('　')}</p></article>)}</>}
  {(page==3||page==4)&&<>{page==3&&details}
  {page==4&&d.previous&&d.previous.hash!=data.hash&&<article><h3>最近模型记录 · {d.previous.at}</h3><small>旧快照 {d.previous.hash.slice(0,12)}，不作为本轮签核。</small>{d.previous.companies.map((c:any)=><details key={c.t}><summary>{c.t} · {c.voices.length} 份回复</summary>{c.voices.map((v:any)=><p key={v.role}>{v.role}　{v.text}</p>)}</details>)}</article>}{page==3&&<article><h3>历史价格回放 · 原币毛涨跌幅</h3><p>首个观察日后的开盘至末条行情，不含成本、公司行动与汇兑。</p>{data.backtest.map((v:any)=><p key={v.t}><a href={v.url} target="_blank" rel="noreferrer">{v.t}</a>　{v.start} 至 {v.end}　{v.entry.toFixed(2)} → {v.close}　{v.pct}%</p>)}</article>}</>}
  {page>=5&&page<=7&&<>{sim}{equity}</>}

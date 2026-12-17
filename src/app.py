@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field
 from typing import Literal
-import secrets,time,threading
+import secrets,time,threading,re
 from . import paper,agents
 from .sessions import enrich
 
@@ -61,7 +61,11 @@ def run(mode='live',slot='manual'):
                 log(c,'恢复','复用已核验行情')
             else:
                 snap=scan(mode)
-                if snap['mode']=='live' and snap['rows']:enrich(snap)
+                if snap['mode']=='live' and snap['rows']:
+                    enrich(snap)
+                    from .quarter import context
+                    quarter=context(datetime.fromisoformat(snap['at']))
+                    if quarter:snap['quarter']=quarter
                 put(c,'checkpoint',dict(key=key,rev=revision,time=time.time(),hash=freeze(snap)))
             if not snap['rows']:
                 put(c,'checkpoint',{})
@@ -101,6 +105,11 @@ def load_view(c,mode):
     if not read(c,'demo'):
         put(c,'demo',summarize(scan('demo')))
     return read(c,'demo')
+
+@app.get('/quarter.json')
+def quarter_view():
+    from .quarter import latest
+    return JSONResponse(latest(),headers={'Cache-Control':'no-store'})
 
 @app.get('/api/desk')
 def desk(mode:Literal['demo','live']='live'):
@@ -187,6 +196,9 @@ class Question(BaseModel):
 @app.post('/api/ask')
 def ask(question:Question):
     q=question.q
+    if question.mode=='live' and any(word in q for word in ('三个月','3个月','三月表现','自由现金流')):
+        from .quarter import answer,latest
+        return dict(text=answer(q,latest()))
     with closing(db()) as c:
         data=load_view(c,question.mode)
         books=replay(read(c,'decisions',{}))
@@ -194,7 +206,8 @@ def ask(question:Question):
     snap=data['snap']
     ref=snap['at']+' · '+data['hash'][:10]
     rows=snap['rows']
-    selected=[r for r in rows if r['n'] in q or r['t'] in q.upper() or r['s'] in q]
+    selected=[r for r in rows if (r['n']!=r['t'] and r['n'] in q) or r['s'] in q or
+              re.search(r'(?<![A-Z0-9])'+re.escape(r['t'])+r'(?![A-Z0-9])',q.upper())]
     if question.mode=='demo' and any(w in q for w in ['压力','下跌','风险','账户','回撤']):
         return dict(text='合成演练，所有持仓同步下跌 20% 的损益假设（元）\n'+'\n'.join(f"{k}  {attribution(b)['stress']:,.2f}" for k,b in books.items()))
     evidence={'question':q,'at':ref,'quotes':[{k:r[k] for k in ('t','n','ch','s','p')} for r in (selected or rows)[:10]],

@@ -11,3 +11,4 @@ exchange-calendars>=4.10,<5
 akshare>=1.17
 pytest>=8
 tzdata
+python-dateutil>=2.9,<3
