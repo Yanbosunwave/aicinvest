@@ -59,6 +59,8 @@ def run(mode='live',slot='manual'):
                 return
             out=summarize(snap)
             out.update(slot=slot,version=revision)
+            from .brief import write_brief
+            write_brief(out)
             freeze(out)
             c.execute('BEGIN IMMEDIATE')
             if read(c,'lease')['id']!=owner:
@@ -91,6 +93,9 @@ def desk(mode:Literal['demo','live']='live'):
         decisions=read(c,'decisions',{})
         events=[dict(r) for r in c.execute('select * from events order by id desc limit 16')]
         busy=read(c,'lease',{}).get('until',0)>time.time()
+    from .research import CASES
+    if data:
+        for comp in data["companies"]:comp["filing"]=CASES[comp["t"]]
     books=replay(decisions)
     for b in books.values():b.update(attribution(b))
     return dict(nonce=nonce,data=data,events=events,busy=busy,topics=links(),sectors=SECTORS,

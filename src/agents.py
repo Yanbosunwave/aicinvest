@@ -1,6 +1,7 @@
 """Evidence-scoped worker contexts and persisted call reservations."""
 import json, sqlite3, os, math, time, httpx
 from contextlib import closing
+from .research import CASES
 from .market import HOME, ROOT, now, META, SECTORS, FOCUS, digest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -70,9 +71,9 @@ def research(snap):
     results=[]
     for t,(question,check,stop) in zip(FOCUS,HYPOTHESES):
         r=next((r for r in snap['rows'] if r['t']==t),None)
-        record=dict(t=t,question=question,check=check,stop=stop,voices=[],decision='待核实财报与估值，暂不交易' if r else '缺行情，暂停研究')
+        record=dict(t=t,filing=CASES[t],question=question,check=check,stop=stop,voices=[],decision='待核实财报与估值，暂不交易' if r else '缺行情，暂停研究')
         if r and snap['mode']=='live':
-            evidence={'asOf':snap['at'],'stock':r,'peers':[{k:a[k] for k in ('t','ch')} for a in snap['rows'] if a['s']==r['s']][:12],'question':question}
+            evidence={'historical_filing':CASES[t],'asOf':snap['at'],'stock':r,'peers':[{k:a[k] for k in ('t','ch')} for a in snap['rows'] if a['s']==r['s']][:12],'question':question}
             def worker(spec):return invoke(*spec[:2],evidence,spec[2])
             with ThreadPoolExecutor(3) as pool:
                 record['voices']=[v for v in pool.map(worker,[('DEEPSEEK','industry-research','行业研究员'),('MOONSHOT','company-research','公司分析师'),('OPENAI','value-investing','反方审查员')]) if v]

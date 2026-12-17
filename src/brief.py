@@ -1,0 +1,20 @@
+from .market import HOME,now
+from .research import CASES
+def write_brief(out):
+    s=out['snap']
+    rows=s['rows']
+    lines=['# 智研资本 · '+out['slot']+' 研究简报','',s['at']+' 采集。覆盖 '+str(len(rows))+' 条候选，未核实全市场分母。','',
+           '暂不调仓。以下披露仅供回顾，缺少可验证的当前估值与完整交易条件。','','## 优先核查']
+    for r in rows[:8]:
+        lines.append(f"- {r['n']}（{r['t']}）涨跌 {r['ch']:+.2f}%，相对同市场样本中位数 {r['relative']:+.2f} 个百分点。来源 {r['src']}")
+    for company in out['companies']:
+        t=company['t']
+        case=CASES[t]
+        lines.extend(['','## '+t+' · '+company['question'],'',case['period']+'。'+case['facts']+case['calculation'],
+            '',case['bull']+case['bear']+company['check'],'','[原始披露]('+case['url']+')'])
+        if not company['voices']:lines.extend(['','没有付费模型复核结果。'])
+        for v in company['voices']:lines.extend(['',v['role']+'（'+v['model']+'）',v['text']])
+    lines.extend(['','证据快照 '+out['hash']])
+    folder=HOME/'briefs'
+    folder.mkdir(exist_ok=True)
+    (folder/(s['at'][:10]+'-'+out['hash'][:12]+'.md')).write_text('\n'.join(lines),encoding='utf8')
