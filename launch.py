@@ -16,18 +16,19 @@ if __name__=='__main__':
         if dt.weekday()<5 and dt.strftime('%H:%M')>=times[0]:
             run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
         sys.exit()
+    port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8765
+    if '--run' not in sys.argv and '--check' not in sys.argv:
+        import socket
+        with socket.socket() as test:
+            try:test.bind(('127.0.0.1',port))
+            except OSError:raise SystemExit(f'{port} 已被占用。请在旧服务窗口按 Ctrl+C，或指定 --port {port+1}')
     if '--keys' in sys.argv:
-        if not sys.stdin.isatty(): raise SystemExit("请在本机交互终端输入")
-        for name in ['OPENAI','DEEPSEEK','MOONSHOT']:
-            key=getpass.getpass(f"{name} API key (留空跳过，不回显): ").strip()
-            if key:
-                model=input('模型 ID (留空禁用): ').strip()
-                if not model:continue
-                rate=input('每百万 token 人民币最高单价（取输入/输出较高值，含汇率缓冲）: ').strip()
-                if not rate or not 0<float(rate)<1000000:continue
-                os.environ[name+'_API_KEY']=key
-                os.environ['AIC_'+name+'_MODEL']=model
-                os.environ['AIC_'+name+'_MAX_CNY_PER_M']=rate
+        from src.setup_models import configure
+        configure()
+    if '--check' in sys.argv:
+        from src.agents import probe_one,HOST
+        for name in HOST:print(name,probe_one(name))
+        sys.exit()
     if '--run' in sys.argv:
         from src.app import run
         run('live',sys.argv[sys.argv.index('--run')+1])
@@ -36,4 +37,4 @@ if __name__=='__main__':
             import threading
             from src.schedule import clock
             threading.Thread(target=clock,daemon=True).start()
-        uvicorn.run('src.app:app',host='127.0.0.1',port=8765,access_log=False)
+        uvicorn.run('src.app:app',host='127.0.0.1',port=port,access_log=False)
