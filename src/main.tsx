@@ -3,17 +3,24 @@ import {createRoot} from 'react-dom/client'
 import * as ec from 'echarts'
 import './style.css'
 import './brief.css'
+import './terminal.css'
+import {Sidebar,Icon} from './Terminal'
 import {Briefing,Hearing,current,reviewStatus} from './Briefing'
-const titles='投资驾驶舱 科技雷达 行业研究 公司档案 投资委员会 风险管理 模拟交易 投资复盘 Agent管理'.split(' ')
+const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理']
 const market:any={A:'A 股',HK:'港股',US:'美股'}
 const money=(v:number)=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const color=(v:number)=>v>=0?'up':'down'
 function Chart({options}:any){
  const ref=useRef<HTMLDivElement>(null)
- useEffect(()=>{const c=ec.init(ref.current);c.setOption(options);const resize=()=>c.resize();window.addEventListener('resize',resize);return()=>{window.removeEventListener('resize',resize);c.dispose()}},[options])
+ useEffect(()=>{const c=ec.init(ref.current,document.documentElement.dataset.theme=='night'?'dark':undefined);c.setOption({...options,backgroundColor:'transparent',animation:false});const resize=()=>c.resize();window.addEventListener('resize',resize);return()=>{window.removeEventListener('resize',resize);c.dispose()}},[options])
  return <div ref={ref} style={{height:270,width:'100%'}}/>
 }
 function App(){
+ const [dark,theme]=useState(()=>localStorage.getItem('aic-style')!=='day')
+ React.useLayoutEffect(()=>{
+  document.documentElement.dataset.theme=dark?'night':'day'
+  localStorage.setItem('aic-style',dark?'night':'day')
+ },[dark])
  const [ticker,pick]=useState('')
  const [page,go]=useState(0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
  const activeMode=useRef(mode)
@@ -27,11 +34,13 @@ function App(){
  async function action(url:string,obj:any){wait(true);try{await post(url,obj);message(url=='run'||url=='resume'?'研究任务已提交，工作台会自动更新。':'决定已记录');await load()}catch(e){message(String(e))}finally{wait(false)}}
  if(!d)return <main>正在读取本地数据库… {msg}</main>
  const demo=mode=='demo',data=d.data,rows=data?current(data.snap):[],forward=!demo&&d.paper,b=forward?d.paper.books:d.books
+ const age=Date.now()-Date.parse(data?.snap.at)
+ const reviewOpen=age>=0&&age<=1200000
  const list=rows.filter((r:any)=>(!scope||scope==r.m)&&[r.t,r.n,r.s,r.pool].join(' ').toLowerCase().includes(filter.toLowerCase()))
  const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><b>{r.n}</b><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td>{r.p}</td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
  const bars=d.sectors.map((s:string)=>{const group=rows.filter((r:any)=>r.s==s);return group.length?+(group.reduce((a:number,x:any)=>a+x.ch,0)/group.length).toFixed(2):null})
- const sectorChart=<Chart options={{grid:{left:98,right:38,top:5,bottom:26},tooltip:{trigger:'axis'},yAxis:{type:'category',data:d.sectors,inverse:true,axisTick:{show:false}},xAxis:{type:'value',axisLabel:{formatter:'{value}%'}},series:[{type:'bar',barWidth:14,data:bars.map((v:any)=>({value:v,itemStyle:{color:v>0?'#b34e38':'#107968'}}))}]}}/>
- const perf=<Chart options={{tooltip:{trigger:'axis'},legend:{data:['AI','CIO']},grid:{left:62,right:24,top:40,bottom:30},xAxis:{type:'category',data:b.AI.curve.map((_:any,i:number)=>'T+'+(i+1))},yAxis:{type:'value',scale:true},series:['AI','CIO'].map((n,i)=>({name:n,type:'line',showSymbol:false,data:b[n].curve.map((v:number)=>+(v-10000000).toFixed(2)),color:i?'#ba7025':'#167165'}))}}/>
+ const sectorChart=<Chart options={{grid:{left:98,right:38,top:5,bottom:26},tooltip:{trigger:'axis'},yAxis:{type:'category',data:d.sectors,inverse:true,axisTick:{show:false}},xAxis:{type:'value',axisLabel:{formatter:'{value}%'}},series:[{type:'bar',barWidth:14,data:bars.map((v:any)=>({value:v,itemStyle:{color:v>0?(dark?'#ff807a':'#b34e38'):(dark?'#42dfbc':'#107968')}}))}]}}/>
+ const perf=<Chart options={{tooltip:{trigger:'axis'},legend:{data:['AI','CIO']},grid:{left:62,right:24,top:40,bottom:30},xAxis:{type:'category',data:b.AI.curve.map((_:any,i:number)=>'T+'+(i+1))},yAxis:{type:'value',scale:true},series:['AI','CIO'].map((n,i)=>({name:n,type:'line',showSymbol:false,data:b[n].curve.map((v:number)=>+(v-10000000).toFixed(2)),color:i?(dark?'#ffba62':'#ba7025'):(dark?'#59c3ff':'#167165')}))}}/>
  const sim=forward?<aside>实测模拟 · 独立人民币账本，仅限纸面交易。按签核后下一次开盘撮合，缺价时不补造记录。</aside>:<aside>合成演练 · 以下账户、订单及 32 期路径仅供功能验证，与实测行情分账。审批后从 T+1 模拟开盘重放。</aside>
  const equity=<div className="grid">{['AI','CIO'].map(k=><article key={k}><small>{k=='AI'?'AI 自主':'人机协作'} · 人民币净值</small><strong>¥ {money(b[k].nav)}</strong><small>{b[k].notice} {b[k].asOf?.slice(0,19)}</small><p>现金 {money(b[k].cash)}　回撤 {(100*b[k].drawdown).toFixed(2)}%</p><p>累计损益 {money(b[k].change)} 元　交易成本 {money(b[k].cost)} 元</p>{Object.entries(b[k].positions).map(([t,p]:any)=><p key={t}>{d.names[t]}　{p.qty} 股　{(p.value/b[k].nav*100).toFixed(2)}%</p>)}</article>)}</div>
  const proposals=forward?<><article><h3>审查结果</h3>{!forward.checks.length&&<p>等待新版工作流完成首次采集。</p>}{forward.checks.map((c:any)=><p key={c.t}>{d.names[c.t]}　{c.reason}</p>)}</article>{[...forward.orders].reverse().map((o:any)=><article key={o.id}>
@@ -42,11 +51,16 @@ function App(){
  <input aria-label="审批股数" type="number" name="qty" defaultValue={o.qty} required/><button disabled={pending}>确认模拟交易</button>
  <button disabled={pending} className="soft" type="button" onClick={()=>action('paper/approve',{id:o.id,qty:0,action:'拒绝'})}>拒绝</button></form>}</article>)}</>:d.proposals.map((o:any)=><article key={o.t}><h3>{d.names[o.t]} · {o.sleeve}仓</h3><p>模拟买入 {o.qty} 股　{d.decisions[o.t]?.status||'待演练'}</p>{!d.decisions[o.t]&&<form onSubmit={e=>{e.preventDefault();const qty=Number(new FormData(e.currentTarget).get('qty'));action('demo/approve',{t:o.t,qty,status:qty==o.qty?'批准':'修改'})}}><input aria-label="演练数量" name="qty" type="number" defaultValue={o.qty} min="1"/><button disabled={pending}>确认演练数量</button>{['拒绝','未回复'].map(s=><button type="button" key={s} className="soft" onClick={()=>action('demo/approve',{t:o.t,qty:0,status:s})}>{s}</button>)}</form>}</article>)
  const details=data?.companies.map((c:any)=><article key={c.t}><small>{c.t} · {c.decision}</small><h3>{d.names[c.t]}　{c.question}</h3>{c.filing&&<><p><a href={c.filing.url} target="_blank" rel="noreferrer">{c.filing.period} · 数据来源</a>　{c.filing.facts} {c.filing.calculation}</p><p>研究假设　{c.filing.bull}</p><p>反方观点　{c.filing.bear}</p></>}<p>{c.check} {c.stop}</p>{c.voices.length?c.voices.map((v:any)=><details key={v.role}><summary>{v.role} · {v.model}</summary><p>{v.text}</p></details>):<small>尚无完整模型审议记录</small>}</article>)
- return <><nav><h2><i>研</i> 智研资本</h2><small>AIC INVEST</small>{titles.map((x,i)=><button key={x} className={page==i?'on':''} onClick={()=>{go(i);message('')}}><span>0{i+1}</span>{x}</button>)}<footer>本地工作区<br/>仅限模拟交易</footer></nav>
- <main><header><h1>{titles[page]}</h1><div><select value={mode} onChange={e=>{change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select><button className="soft" onClick={()=>window.print()}>打印</button><button onClick={()=>toggle(!show)}>问投资助理</button></div></header>
- <div className="line"><small>{demo?'合成测试':'实测快照'}　{data?.snap.at?.slice(0,19).replace('T',' ')||'等待采集'}　北京时间　{data?.hash.slice(0,10)}</small>{!demo&&<button className="soft" disabled={d.busy||pending} onClick={()=>action('run',{})}>{d.busy?'正在采集…':'刷新行情与投研'}</button>}</div>
- {!demo&&data&&!d.canResume&&<div className="legacy">已更新页面。重启本地终端服务后，可使用补审和新行情源。</div>}
- {!demo&&data&&d.canResume&&data.companies.some((c:any)=>c.voices.length<5)&&<div className="resume"><small>20 分钟内可复用同一快照的有效回复。补审按模型实际调用计费。</small><button className="soft" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐缺失审议</button></div>}
+ return <><Sidebar page={page} titles={titles} go={(i:number)=>{go(i);message('')}} d={d}/>
+ <main><header><div className="hdr"><h1>{titles[page]}</h1><span className={'badge '+(demo?'simulated':'')}><i/>{demo?'合成演练':'模拟投资'}</span></div>
+ <div className="actions"><select aria-label="行情来源" value={mode} onChange={e=>{change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select>
+ <button className="mini" onClick={()=>theme(!dark)} title={dark?'切换浅色':'切换深色'} aria-label={dark?'切换浅色':'切换深色'}><Icon name={dark?'sun':'moon'}/></button>
+ <button className="mini print" onClick={()=>window.print()} aria-label="打印" title="打印"><Icon name="print"/></button>
+ <button className="ask" onClick={()=>toggle(!show)}><Icon name="bot"/>问投资助理</button></div></header>
+ <div className="line"><div><Icon name="calendar" size={15}/>{data?.snap.at?.slice(0,19).replace('T',' ')||'等待采集'}　北京时间　<span>快照 {data?.hash.slice(0,10)}</span></div>
+ <div>{!demo&&data&&!d.canResume&&<span title="重启服务并刷新行情后可使用新版审议流程">新版服务待重启</span>}
+ {!demo&&data&&d.canResume&&reviewOpen&&data.companies.some((c:any)=>c.voices.length<5)&&<button title="20 分钟内按需补审，按模型实际调用计费" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐审议</button>}
+ {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
  {!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
  {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}

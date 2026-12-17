@@ -1,3 +1,4 @@
+import {Field,Icon} from './Terminal'
 import React,{useState} from 'react'
 
 const markets={A:'A 股',HK:'港股',US:'美股'}
@@ -53,7 +54,7 @@ function Spark({series}:any){
  const points=values.map((x:number,i:number)=>[i*100/Math.max(1,values.length-1),26-(x-a)/(b-a||1)*24].join(',')).join(' ')
  return <svg viewBox="0 0 100 28" width="94" height="28" role="img" aria-label="历史价格走势">
  <title>{series[0].day} 至 {series.at(-1).day}，价格 {values[0]} → {values.at(-1)}</title>
- <polyline points={points} stroke={values.at(-1)>=values[0]?'#bc4c39':'#127368'} strokeWidth="1.8" fill="none" /></svg>
+ <polyline points={points} stroke={values.at(-1)>=values[0]?'var(--rise)':'var(--fall)'} strokeWidth="1.8" fill="none" /></svg>
 }
 
 export function Briefing({d,rows,books,go,inspect,find}:any){
@@ -74,34 +75,34 @@ export function Briefing({d,rows,books,go,inspect,find}:any){
  const watch=rows.filter((r:any)=>tab=='全部'||r.pool===tab).slice(0,6)
  return <div className="brief">
  <article className="mandate">
- <div className="opening"><div><span>{demo?'合成演练':d.busy?'本轮研究进行中 · 上次记录':'本次投资简报'}</span>
+ <div className="opening"><Field/><div className="judgement"><span><Icon name="pulse"/>{demo?'合成演练':d.busy?'本轮研究进行中 · 上次记录':'本次投资简报'}</span>
  <h2>{demo?'查看模拟提案':awaiting.length?awaiting.length+' 份提案待审批':incomplete.length?'审议尚未完成，暂无待批提案':'本轮没有待批提案'}</h2>
  <p>{awaiting.length?'最近截止时间 '+awaiting.map((x:any)=>x.due).sort()[0].slice(0,16).replace('T',' '):demo?'在模拟交易页比较不同决策对两个账户的影响。':
  incomplete.length?'已收回 '+all+' / '+(companies.length*5)+' 份意见。'+incomplete.map((c:any)=>d.names[c.t]).join('、')+' 仍缺少完整签核。':'请核对投委会结论与风控意见，已有订单的状态见模拟交易。'}</p>
  <button onClick={()=>go(awaiting.length||demo?6:4)}>{awaiting.length||demo?'处理模拟提案':'查看投委会记录'}　›</button></div>
- <div className="account"><span>人机协作账户 · 模拟净值</span><h2>¥ {books.CIO.nav.toLocaleString('zh-CN',{maximumFractionDigits:2})}</h2>
+ <div className="account"><span><Icon name="bars" size={15}/>人机协作账户 · 模拟净值</span><h2>¥ {books.CIO.nav.toLocaleString('zh-CN',{maximumFractionDigits:2})}</h2>
  <p>现金 {(books.CIO.cash/books.CIO.nav*100).toFixed(1)}%　持仓 {positions.length} 家　回撤 {(100*books.CIO.drawdown).toFixed(2)}%</p>
  <button onClick={()=>go(5)}>{!positions.length?'空仓，暂无股票风险敞口':selected.length?'持仓异动　'+selected[0].n+' '+pct(selected[0].ch):'持仓报价待更新'}　›</button></div></div>
  <div className="breadth">{Object.entries(markets).map(([m,name])=>{
  const set=rows.filter((r:any)=>r.m==m),up=set.filter((r:any)=>r.ch>0).length,down=set.filter((r:any)=>r.ch<0).length,mid=median(set.map((r:any)=>r.ch))
- return <button key={m} onClick={()=>find('',m)}><b>{name}</b> <small>{set.length} 家　{set.length?day(set[0]).slice(5):''}</small>
+ return <button key={m} onClick={()=>find('',m)}><b><code>{m=='A'?'CN':m}</code>{name}</b> <small>{set.length} 家　{set.length?day(set[0]).slice(5):''}</small>
  <div><em className={tone(mid)}>{pct(mid)}</em><small>样本中位数</small></div>
  <div className="bar"><i style={{width:100*up/(set.length||1)+'%'}}/><i style={{width:100*down/(set.length||1)+'%'}}/></div>
  <small>{up} 涨　{set.length-up-down} 平　{down} 跌</small></button>})}</div>
  </article>
  <div className="caption">{demo?'合成测试数据':rows.length+' 条同市场最近交易日样本 · '+excluded+' 条较早或无效行情已剔除 · 非全市场数据，盘中价格可能变化'}</div>
- <div className="focusrow"><article><h3>重点公司　<small>选取一家公司查看审议</small></h3>
+ <div className="focusrow"><article><h3><Icon name="building"/>重点公司　<small>选取一家公司查看审议</small></h3>
  {companies.map((c:any)=>{
  const r=rows.find((x:any)=>x.t==c.t),v=vote(c)
  return <button className="focusitem" key={c.t} onClick={()=>inspect(c.t)}>
- <div><b>{d.names[c.t]}</b> <small>{c.t}</small><span>{v.title}　{c.voices.length}/5</span></div>
+ <div><b>{d.names[c.t]}</b> <small>{c.t}</small><span>{v.title}　{c.voices.length}/5</span><div className="steps">{roles.map(role=><i key={role} title={role} className={c.voices.some((v:any)=>v.role==role)?'complete':''}/>)}</div></div>
  <div><Spark series={snap.bars?.[c.t]||r?.series}/><em className={tone(r?.ch)}>{r?pct(r.ch):'报价待更新'}</em></div>
- <p>{concise(v.reason||c.voices.find((x:any)=>x.role===roles[0])?.text||c.question).split('。')[0]}。</p>
+ <p>{concise(v.reason||c.voices.find((x:any)=>x.role===roles[0])?.text||c.question).split('。')[0].replace(/[。？?]$/,'')}{c.voices.length?'。':'？'}</p>
  </button>})}</article>
- <article className="rotation"><h3>板块温度　<small>涨跌幅中位数</small></h3>
+ <article className="rotation"><h3><Icon name="network"/>板块温度　<small>涨跌幅中位数</small></h3>
  {ranked.map(({s,value,members}:any)=><button key={s} onClick={()=>find(s,'')}><span>{s}</span><small>{members.length}</small><div className="track"><i className={tone(value)} style={{width:Math.min(50,Math.abs(value||0)/Math.max(1,...ranked.map((g:any)=>Math.abs(g.value||0)))*50)+'%'}}/></div><b className={tone(value)}>{pct(value)}</b></button>)}
  <p>{top&&top.s+' 样本中位数居前，'+top.members.filter((m:any)=>m.ch>0).length+' / '+top.members.length+' 家上涨。'}{strongest&&'池外优先核查 '+strongest.n+'，相对同市场中位数 '+strongest.relative+' 个百分点。'}</p></article></div>
- <article><div className="rowhead"><h3>异动核查</h3><div>{['全部','观察','池外'].map(x=><button className={tab===x?'':'soft'} key={x} onClick={()=>select(x)}>{x}</button>)}</div></div>
+ <article><div className="rowhead"><h3><Icon name="radar"/>异动核查</h3><div>{['全部','观察','池外'].map(x=><button className={tab===x?'':'soft'} key={x} onClick={()=>select(x)}>{x}</button>)}</div></div>
  {watch.map((r:any)=><button key={r.m+r.t} className="mover" onClick={()=>find(r.t,r.m)}><b>{r.n}</b><small>{r.t}</small><span>{r.s}</span><b className={tone(r.ch)}>{pct(r.ch)}</b><small>相对中位数 {r.relative} 个百分点</small></button>)}
  {!watch.length&&<p>本轮没有符合条件的样本。</p>}</article></div>
 }
