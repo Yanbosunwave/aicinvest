@@ -15,4 +15,8 @@ if __name__=='__main__':
         from src.app import run
         run('live',sys.argv[sys.argv.index('--run')+1])
     else:
+        if "--auto" in sys.argv:
+            import threading
+            from src.schedule import clock
+            threading.Thread(target=clock,daemon=True).start()
         uvicorn.run('src.app:app',host='127.0.0.1',port=8765,access_log=False)

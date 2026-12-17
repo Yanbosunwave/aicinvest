@@ -1,0 +1,150 @@
+from .market import *
+from .ledger import proposals,replay,attribution
+from .agents import db,money,invoke,research,SKILLS,HOST,closing
+from .history import backtest
+from fastapi import FastAPI,HTTPException,BackgroundTasks,Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from pydantic import BaseModel,Field
+from typing import Literal
+import secrets,time,threading
+
+app=FastAPI(docs_url=None,redoc_url=None)
+app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
+nonce=secrets.token_urlsafe(32)
+@app.middleware('http')
+async def guard(request:Request,call_next):
+    if request.method!='GET' and (request.headers.get('x-desk')!=nonce or request.headers.get("sec-fetch-site","same-origin")!="same-origin"):
+        return JSONResponse({"detail":"请刷新工作台"},403)
+    return await call_next(request)
+
+def read(c,k,default=None):
+    row=c.execute('select v from state where k=?',[k]).fetchone()
+    return json.loads(row[0]) if row else default
+def put(c,k,v):
+    c.execute('insert or replace into state values(?,?)',(k,json.dumps(v,ensure_ascii=False,allow_nan=False)))
+def log(c,a,d):
+    c.execute('insert into events(stamp,action,detail) values(?,?,?)',(now().strftime('%m-%d %H:%M'),a,d))
+
+def summarize(snap):
+    rows=snap['rows']
+    return dict(snap=snap,companies=research(snap),backtest=backtest(rows),hash=freeze(snap))
+
+def run(mode='live',slot='manual'):
+    assert mode=='live'
+    key=now().date().isoformat()+slot
+    owner=secrets.token_hex(8)
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if (slot!='manual' and read(c,key)) or read(c,'lease',{}).get('until',0)>time.time():
+            c.rollback()
+            return
+        put(c,'lease',dict(id=owner,until=time.time()+1200))
+        log(c,'调度',key)
+        c.commit()
+        try:
+            checkpoint=read(c,'checkpoint',{})
+            revision=digest([p.read_text(encoding='utf8') for p in sorted((ROOT/'src').glob('*.py'))])
+            if checkpoint.get('key')==key and checkpoint.get('rev')==revision and time.time()-checkpoint['time']<1200:
+                snap=json.loads((HOME/(checkpoint['hash']+'.json')).read_text(encoding='utf8'))
+                if digest(snap)!=checkpoint['hash']:raise ValueError('快照校验失败')
+                log(c,'恢复','复用已核验行情')
+            else:
+                snap=scan(mode)
+                put(c,'checkpoint',dict(key=key,rev=revision,time=time.time(),hash=freeze(snap)))
+            if not snap['rows']:
+                put(c,'checkpoint',{})
+                log(c,'失败','无行情，保留上次有效结果')
+                return
+            out=summarize(snap)
+            out.update(slot=slot,version=revision)
+            freeze(out)
+            c.execute('BEGIN IMMEDIATE')
+            if read(c,'lease')['id']!=owner:
+                c.rollback()
+                return
+            put(c,'live',out)
+            put(c,key,out['hash'])
+            put(c,'checkpoint',{})
+            log(c,'完成',slot+' · '+str(len(snap['rows']))+' 家 · '+out['hash'][:12])
+            c.commit()
+        except Exception as e:
+            c.rollback()
+            log(c,'中断',type(e).__name__)
+            raise
+        finally:
+            c.execute('BEGIN IMMEDIATE')
+            if read(c,'lease')['id']==owner:put(c,'lease',{})
+            c.commit()
+
+def load_view(c,mode):
+    if mode=='live':return read(c,'live')
+    if not read(c,'demo'):
+        put(c,'demo',summarize(scan('demo')))
+    return read(c,'demo')
+
+@app.get('/api/desk')
+def desk(mode:Literal['demo','live']='live'):
+    with closing(db()) as c:
+        data=load_view(c,mode)
+        decisions=read(c,'decisions',{})
+        events=[dict(r) for r in c.execute('select * from events order by id desc limit 16')]
+        busy=read(c,'lease',{}).get('until',0)>time.time()
+    books=replay(decisions)
+    for b in books.values():b.update(attribution(b))
+    return dict(nonce=nonce,data=data,events=events,busy=busy,topics=links(),sectors=SECTORS,
+                names={t:n for t,(_,n,_) in META.items()},spend=money(),skills=list(SKILLS),
+                models=[k for k in HOST if os.getenv(k+'_API_KEY') and os.getenv('AIC_'+k+'_MODEL') and os.getenv('AIC_'+k+'_MAX_CNY_PER_M')],
+                proposals=proposals(),decisions=decisions,books=books)
+
+@app.post('/api/run')
+def refresh(background_tasks:BackgroundTasks):
+    background_tasks.add_task(run)
+    return {'scheduled':True}
+
+class Approval(BaseModel):
+    t:str
+    status:Literal['批准','拒绝','修改','未回复']
+    qty:int=Field(ge=0,le=10000000)
+@app.post('/api/demo/approve')
+def approve(d:Approval):
+    with closing(db()) as c:
+        c.execute("BEGIN IMMEDIATE")
+        ds=read(c,'decisions',{})
+        o=next((x for x in proposals() if x['t']==d.t),None)
+        if not o or d.t in ds:raise HTTPException(409,'提案已结束或不存在')
+        if d.status=='批准':d.qty=o['qty']
+        if d.status in ('未回复','拒绝'):d.qty=0
+        elif d.qty==0:raise HTTPException(422,'数量必须为正')
+        ds[d.t]=d.model_dump()
+        try:replay(ds)
+        except ValueError as e:raise HTTPException(422,str(e))
+        put(c,'decisions',ds)
+        log(c,'合成演练',d.t+' '+d.status)
+        c.commit()
+    return ds
+
+class Question(BaseModel):
+    mode:Literal['demo','live']
+    q:str=Field(min_length=1,max_length=500)
+@app.post('/api/ask')
+def ask(question:Question):
+    q=question.q
+    with closing(db()) as c:
+        data=load_view(c,question.mode)
+        books=replay(read(c,'decisions',{}))
+    if not data:return dict(text='没有可引用的实测快照。请先刷新行情。')
+    snap=data['snap']
+    ref=snap['at']+' · '+data['hash'][:10]
+    rows=snap['rows']
+    selected=[r for r in rows if r['n'] in q or r['t'] in q.upper() or r['s'] in q]
+    if question.mode=='demo' and any(w in q for w in ['压力','下跌','风险','账户','回撤']):
+        return dict(text='合成演练，所有持仓同步下跌 20% 的损益假设（元）\n'+'\n'.join(f"{k}  {attribution(b)['stress']:,.2f}" for k,b in books.items()))
+    evidence={'question':q,'at':ref,'quotes':[{k:r[k] for k in ('t','n','ch','s','p')} for r in (selected or rows)[:10]],
+              'limits':'仅有行情，不含可确认的财务数据。'}
+    if question.mode=='live':
+        result=invoke('OPENAI','daily-briefing',evidence,'CIO 研究助理')
+        if result:return dict(text=result['text']+'\n'+ref)
+    return dict(text='本地检索 · '+ref+'\n'+('匹配标的' if selected else '未匹配，列出雷达前五项')+'\n'+'\n'.join(f"{r['n']}  {r['t']}   {r['ch']:+.2f}%" for r in (selected or rows)[:5]))
+if (ROOT/'dist').exists():app.mount('/',StaticFiles(directory=ROOT/'dist',html=True))

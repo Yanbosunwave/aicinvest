@@ -101,7 +101,9 @@ def scan(mode):
         coverage=[c for _,c in results]
         if any(c["hits"]==0 for c in coverage):
             from .history import sample
-            backup=sample()
+            from .universe import supplementary
+            extras,count=supplementary()
+            backup=sample()+extras
             for c in coverage:
                 if not c["hits"]:
                     found=[r for r in backup if r["m"]==c["m"]]
