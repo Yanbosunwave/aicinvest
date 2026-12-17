@@ -34,7 +34,7 @@ def backtest(rows):
         if r['t'] not in FOCUS or len(s)<5:continue
         start,end=s[1],s[-1]
         output.append(dict(t=r['t'],start=start['day'],end=end['day'],entry=start['open'],close=end['p'],
-                           pct=round(100*(end['p']/start['open']-1),2),url=r["src"]))
+                           pct=round(100*(end['p']/start['open']-1),2),url=r.get("seriesSource",r["src"])))
     return output
 
 if __name__=='__main__':

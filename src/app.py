@@ -39,7 +39,7 @@ def run(mode='live',slot='manual'):
     owner=secrets.token_hex(8)
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        if (slot!='manual' and read(c,key)) or read(c,'lease',{}).get('until',0)>time.time():
+        if (slot not in ('manual','resume') and read(c,key)) or read(c,'lease',{}).get('until',0)>time.time():
             c.rollback()
             return
         put(c,'lease',dict(id=owner,until=time.time()+1200))
@@ -48,7 +48,14 @@ def run(mode='live',slot='manual'):
         try:
             checkpoint=read(c,'checkpoint',{})
             revision=digest([p.read_text(encoding='utf8') for p in sorted((ROOT/'src').glob('*.py'))])
-            if checkpoint.get('key')==key and checkpoint.get('rev')==revision and time.time()-checkpoint['time']<1200:
+            if slot=='resume':
+                last=read(c,'live')
+                if not last or last['version']!=revision:raise ValueError('版本变化，请刷新行情')
+                snap=last['snap']
+                if digest(snap)!=last['hash'] or not 0<=(now()-datetime.fromisoformat(snap['at'])).total_seconds()<=1200:
+                    raise ValueError('行情已过期，请刷新')
+                log(c,'补审',last['hash'][:12])
+            elif checkpoint.get('key')==key and checkpoint.get('rev')==revision and time.time()-checkpoint['time']<1200:
                 snap=json.loads((HOME/(checkpoint['hash']+'.json')).read_text(encoding='utf8'))
                 if digest(snap)!=checkpoint['hash']:raise ValueError('快照校验失败')
                 log(c,'恢复','复用已核验行情')
@@ -68,7 +75,7 @@ def run(mode='live',slot='manual'):
                 c.rollback()
                 return
             forward=read(c,'paper',paper.empty())
-            paper.advance(forward,out,now())
+            paper.advance(forward,out,now(),resume=slot=='resume')
             put(c,'paper',forward)
             write_brief(out)
             freeze(out)
@@ -109,7 +116,7 @@ def desk(mode:Literal['demo','live']='live'):
         for comp in data["companies"]:comp.setdefault("filing",CASES[comp["t"]])
     books=replay(decisions)
     for b in books.values():b.update(attribution(b))
-    return dict(nonce=nonce,data=data,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
+    return dict(nonce=nonce,data=data,canResume=True,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
                 names={t:n for t,(_,n,_) in META.items()},spend=money(),skills=list(SKILLS),
                 models=[k for k in HOST if os.getenv(k+'_API_KEY') and os.getenv('AIC_'+k+'_MODEL') and os.getenv('AIC_'+k+'_MAX_CNY_PER_M')],
                 proposals=proposals(),decisions=decisions,books=books)
@@ -117,6 +124,18 @@ def desk(mode:Literal['demo','live']='live'):
 @app.post('/api/run')
 def refresh(background_tasks:BackgroundTasks):
     background_tasks.add_task(run)
+    return {'scheduled':True}
+
+@app.post('/api/resume')
+def resume(background_tasks:BackgroundTasks):
+    with closing(db()) as c:
+        last=read(c,'live')
+        if not last or (now()-datetime.fromisoformat(last['snap']['at'])).total_seconds()>1200:
+            raise HTTPException(409,'快照已超过 20 分钟，请先刷新行情')
+        if last['version']!=digest([p.read_text(encoding='utf8') for p in sorted((ROOT/'src').glob('*.py'))]):
+            raise HTTPException(409,'研究程序已更新，请先刷新行情')
+        if read(c,'lease',{}).get('until',0)>time.time():raise HTTPException(409,'正在研究，请稍后再试')
+    background_tasks.add_task(run,'live','resume')
     return {'scheduled':True}
 
 class Approval(BaseModel):
@@ -181,6 +200,21 @@ def ask(question:Question):
     evidence={'question':q,'at':ref,'quotes':[{k:r[k] for k in ('t','n','ch','s','p')} for r in (selected or rows)[:10]],
               'limits':'仅有行情，不含可确认的财务数据。'}
     if question.mode=='live':
+        targets={r['t'] for r in selected}
+        evidence['research']=[dict(ticker=c['t'],period=c['filing']['period'],filing=c['filing']['facts'],
+            source=c['filing']['url'],current=c['filing'].get('current',False),result=c['decision'],
+            open_question=c['check'],invalidate=c['stop'],
+            reviews=[{'role':v['role'],'opinion':v['text'][:800]} for v in c['voices']])
+            for c in data['companies'] if not targets or c['t'] in targets]
+        evidence['limits']='仅限本轮证据。注明披露期，可能只提供部分意见。未签核不得视作交易建议。'
+        if any(w in q for w in ['审议','决议','签核','为什么没','为何没']):
+            roles=['行业研究员','公司分析师','反方审查员','投资委员会','独立风险审查']
+            lines=[]
+            for item in evidence['research']:
+                missing=[x for x in roles if not any(v['role']==x for v in item['reviews'])]
+                note='缺少'+'、'.join(missing)+'的有效意见' if missing else item['result']
+                lines.append(item['ticker']+'　'+note+'。'+item['open_question'])
+            return dict(text=ref+'\n'+('\n'.join(lines) or '这家公司本轮没有进入深研。'))
         result=invoke('OPENAI','daily-briefing',evidence,'CIO 研究助理')
         if result:return dict(text=result['text']+'\n'+ref)
     return dict(text='本地检索 · '+ref+'\n'+('匹配标的' if selected else '未匹配，列出雷达前五项')+'\n'+'\n'.join(f"{r['n']}  {r['t']}   {r['ch']:+.2f}%" for r in (selected or rows)[:5]))

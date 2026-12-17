@@ -2,6 +2,8 @@ import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import * as ec from 'echarts'
 import './style.css'
+import './brief.css'
+import {Briefing,Hearing,current,reviewStatus} from './Briefing'
 const titles='投资驾驶舱 科技雷达 行业研究 公司档案 投资委员会 风险管理 模拟交易 投资复盘 Agent管理'.split(' ')
 const market:any={A:'A 股',HK:'港股',US:'美股'}
 const money=(v:number)=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})
@@ -12,15 +14,19 @@ function Chart({options}:any){
  return <div ref={ref} style={{height:270,width:'100%'}}/>
 }
 function App(){
+ const [ticker,pick]=useState('')
  const [page,go]=useState(0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
- async function load(){let r=await fetch('/api/desk?mode='+mode);if(r.ok)set(await r.json());else message('读取失败，请刷新重试')}
+ const activeMode=useRef(mode)
+ activeMode.current=mode
+ useEffect(()=>{window.scrollTo(0,0)},[page])
+ async function load(){let r=await fetch('/api/desk?mode='+mode);if(r.ok){const fresh=await r.json();if(activeMode.current===mode)set(fresh)}else message('读取失败，请刷新重试')}
  useEffect(()=>{load();let id=setInterval(load,8000);return()=>clearInterval(id)},[mode])
  async function post(url:string,obj:any){
  const r=await fetch('/api/'+url,{method:'POST',headers:{'Content-Type':'application/json','X-Desk':d.nonce},body:JSON.stringify(obj)})
  const v=await r.json(); if(!r.ok)throw Error(typeof v.detail=='string'?v.detail:'检查输入格式');return v}
- async function action(url:string,obj:any){wait(true);try{await post(url,obj);message(url=='run'?'刷新已提交，工作台会自动更新。':'决定已记录');await load()}catch(e){message(String(e))}finally{wait(false)}}
+ async function action(url:string,obj:any){wait(true);try{await post(url,obj);message(url=='run'||url=='resume'?'研究任务已提交，工作台会自动更新。':'决定已记录');await load()}catch(e){message(String(e))}finally{wait(false)}}
  if(!d)return <main>正在读取本地数据库… {msg}</main>
- const demo=mode=='demo',data=d.data,rows=data?.snap.rows||[],forward=!demo&&d.paper,b=forward?d.paper.books:d.books
+ const demo=mode=='demo',data=d.data,rows=data?current(data.snap):[],forward=!demo&&d.paper,b=forward?d.paper.books:d.books
  const list=rows.filter((r:any)=>(!scope||scope==r.m)&&[r.t,r.n,r.s,r.pool].join(' ').toLowerCase().includes(filter.toLowerCase()))
  const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><b>{r.n}</b><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td>{r.p}</td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
  const bars=d.sectors.map((s:string)=>{const group=rows.filter((r:any)=>r.s==s);return group.length?+(group.reduce((a:number,x:any)=>a+x.ch,0)/group.length).toFixed(2):null})
@@ -38,14 +44,17 @@ function App(){
  const details=data?.companies.map((c:any)=><article key={c.t}><small>{c.t} · {c.decision}</small><h3>{d.names[c.t]}　{c.question}</h3>{c.filing&&<><p><a href={c.filing.url} target="_blank" rel="noreferrer">{c.filing.period} · 数据来源</a>　{c.filing.facts} {c.filing.calculation}</p><p>研究假设　{c.filing.bull}</p><p>反方观点　{c.filing.bear}</p></>}<p>{c.check} {c.stop}</p>{c.voices.length?c.voices.map((v:any)=><details key={v.role}><summary>{v.role} · {v.model}</summary><p>{v.text}</p></details>):<small>尚无完整模型审议记录</small>}</article>)
  return <><nav><h2><i>研</i> 智研资本</h2><small>AIC INVEST</small>{titles.map((x,i)=><button key={x} className={page==i?'on':''} onClick={()=>{go(i);message('')}}><span>0{i+1}</span>{x}</button>)}<footer>本地工作区<br/>仅限模拟交易</footer></nav>
  <main><header><h1>{titles[page]}</h1><div><select value={mode} onChange={e=>{change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select><button className="soft" onClick={()=>window.print()}>打印</button><button onClick={()=>toggle(!show)}>问投资助理</button></div></header>
- <div className="line"><small>{demo?'合成测试':'实测快照'}　{data?.snap.at?.slice(0,19).replace('T',' ')||'等待采集'}　北京时间　{data?.hash.slice(0,10)}</small>{!demo&&<button className="soft" disabled={d.busy||pending} onClick={()=>action('run',{})}>{d.busy?'正在采集…':'刷新三地行情'}</button>}</div>
+ <div className="line"><small>{demo?'合成测试':'实测快照'}　{data?.snap.at?.slice(0,19).replace('T',' ')||'等待采集'}　北京时间　{data?.hash.slice(0,10)}</small>{!demo&&<button className="soft" disabled={d.busy||pending} onClick={()=>action('run',{})}>{d.busy?'正在采集…':'刷新行情与投研'}</button>}</div>
+ {!demo&&data&&!d.canResume&&<div className="legacy">已更新页面。重启本地终端服务后，可使用补审和新行情源。</div>}
+ {!demo&&data&&d.canResume&&data.companies.some((c:any)=>c.voices.length<5)&&<div className="resume"><small>20 分钟内可复用同一快照的有效回复。补审按模型实际调用计费。</small><button className="soft" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐缺失审议</button></div>}
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
- {!data&&page<5?<article>暂无快照。点击刷新三地行情，或切换合成行情查看功能。</article>:<>
- {page<=1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{c.hits} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error}</small></article>)}</div></>}
- {page==0&&<><div className="split"><article><h3>八个方向的样本平均涨跌</h3>{sectorChart}</article><article><h3>今日研究判断</h3><p>覆盖 {rows.length} 家候选。量价异常只决定研究次序。{forward?'待审批 '+forward.orders.filter((o:any)=>o.CIO.status=='待审批').length+' 项。':'当前展示演练数据。'}</p>{data.companies.map((c:any)=><p key={c.t}><b>{d.names[c.t]}</b><br/>{c.question}</p>)}<button className="soft" onClick={()=>go(4)}>查阅审议依据</button></article></div><article><h3>优先核查 · 相对涨跌与量比</h3>{table(rows.slice(0,6))}</article>{sim}{equity}</>}
- {page==1&&<article><input placeholder="搜索名称、代码、产业、池外" value={filter} onChange={e=>f(e.target.value)}/><select value={scope} onChange={e=>scopeTo(e.target.value)}><option value="">全部市场</option>{Object.keys(market).map(m=><option value={m} key={m}>{market[m]}</option>)}</select><small>{list.length} 项 · 名称匹配待复核，日期按交易所当地时间显示</small>{table(list.slice(0,500))}{list.length>500&&<p>显示前 500 项，请筛选。</p>}</article>}
+ {!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
+ {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}
+ {page==0&&<Briefing d={d} rows={rows} books={b} go={go} inspect={(t:string)=>{pick(t);go(4)}} find={(term:string,m:string)=>{f(term);scopeTo(m);go(1)}}/>}
+ {page==4&&<Hearing d={d} ticker={ticker} pick={pick} rows={rows} go={go}/>}
+ {page==1&&<article><input placeholder="搜索名称、代码、产业、池外" value={filter} onChange={e=>f(e.target.value)}/><select value={scope} onChange={e=>scopeTo(e.target.value)}><option value="">全部市场</option>{Object.keys(market).map(m=><option value={m} key={m}>{market[m]}</option>)}</select><button className="soft" onClick={()=>{f('');scopeTo('')}}>清除筛选</button><small>{list.length} 项 · 名称匹配待复核，日期按交易所当地时间显示</small>{table(list.slice(0,500))}{list.length>500&&<p>显示前 500 项，请筛选。</p>}</article>}
  {page==2&&<><article>{sectorChart}</article><h3>共同风险传导 · 待验证假设</h3>{Object.entries(d.topics).map(([a,ts]:any)=><article key={a}><b>{a}</b><p>{ts.map((t:string)=>d.names[t]).join('　')}</p></article>)}</>}
- {(page==3||page==4)&&<>{details}
+ {(page==3||page==4)&&<>{page==3&&details}
  {page==4&&d.previous&&d.previous.hash!=data.hash&&<article><h3>最近模型记录 · {d.previous.at}</h3><small>旧快照 {d.previous.hash.slice(0,12)}，不作为本轮签核。</small>{d.previous.companies.map((c:any)=><details key={c.t}><summary>{c.t} · {c.voices.length} 份回复</summary>{c.voices.map((v:any)=><p key={v.role}>{v.role}　{v.text}</p>)}</details>)}</article>}{page==3&&<article><h3>历史价格回放 · 原币毛涨跌幅</h3><p>首个观察日后的开盘至末条行情，不含成本、公司行动与汇兑。</p>{data.backtest.map((v:any)=><p key={v.t}><a href={v.url} target="_blank" rel="noreferrer">{v.t}</a>　{v.start} 至 {v.end}　{v.entry.toFixed(2)} → {v.close}　{v.pct}%</p>)}</article>}</>}
  {page>=5&&page<=7&&<>{sim}{equity}</>}
  {page==5&&<article><h3>压力测试 · 所有持仓同步下跌 20%</h3>{['AI','CIO'].map(k=><p key={k}>{k} 估算损益　¥ {money(b[k].stress)}</p>)}<p>单股 15%　行业 35%　最低现金 10%　回撤 12% 预警、20% 强制复核</p></article>}
@@ -57,5 +66,5 @@ function App(){
  <small>401 请检查密钥　403 访问权限　404 接口或模型　429 额度或频率　400 参数兼容性</small></>:<aside>当前终端仍运行旧版服务。重启后可查看诊断记录。</aside>}
  <details><summary>研究流程与 Skills</summary>{d.skills.join(' / ')}</details></article><article><h3>调度与审计</h3>{d.events.map((e:any)=><p key={e.id}>{e.stamp}　{e.action}　{e.detail}</p>)}</article></>}
  </>}</main>
- {show&&<section><button style={{float:'right'}} onClick={()=>toggle(false)}>关闭</button><h3>投资助理</h3><p>只读查询 · {demo?'合成测试':'当前快照'}</p><textarea placeholder="查询公司代码或产业方向" value={q} onChange={e=>query(e.target.value)}/><button disabled={!q||pending} onClick={async()=>{wait(true);try{say((await post('ask',{mode,q})).text)}catch(e){say(String(e))}finally{wait(false)}}}>查询</button><p>{answer}</p></section>}</>}
+ {show&&<section><button style={{float:'right'}} onClick={()=>toggle(false)}>关闭</button><h3>投资助理</h3><p>只读查询 · {demo?'合成测试':'当前快照'}</p><button className="soft" onClick={()=>say(reviewStatus(d))}>本轮为何没有决议？</button><button className="soft" onClick={()=>say(['AI','CIO'].map(k=>k+' 账户 · 持仓 '+Object.keys(b[k].positions).length+' 家，若全部持仓下跌 20%，模拟损益 ¥ '+money(b[k].stress)).join('\n'))}>压力测试</button><textarea placeholder="查询公司代码或产业方向"  value={q} onChange={e=>query(e.target.value)}/><button disabled={!q||pending} onClick={async()=>{wait(true);try{say((await post('ask',{mode,q})).text)}catch(e){say(String(e))}finally{wait(false)}}}>查询</button><p>{answer}</p></section>}</>}
 createRoot(document.getElementById('root')!).render(<App/>)

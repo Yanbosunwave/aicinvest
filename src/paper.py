@@ -89,12 +89,13 @@ def settle(state,snap,at):
             book['curve']=(book['curve']+[book['nav']])[-512:]
         except ValueError as e:book['notice']=str(e)
 
-def advance(state,out,at):
-    if state['last']==out['hash']:return
+def advance(state,out,at,resume=False):
+    repeated=state['last']==out['hash']
+    if repeated and not resume:return
     snap=out['snap']
     if snap.get('mode')!='live' or 'bars' not in snap:return
     if digest(snap)!=out['hash']:raise ValueError('行情版本冲突')
-    settle(state,snap,at)
+    if not repeated:settle(state,snap,at)
     state['checks']=[]
     for c in out['companies']:
         t=c['t']

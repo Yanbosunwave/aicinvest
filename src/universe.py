@@ -9,6 +9,9 @@ CODES={
 def supplementary():
     from .market import SECTORS,META,now
     codes={}
+    for t,(m,name,idx) in META.items():
+        prefix=('sh' if t.startswith('6') else 'sz') if m=='A' else m.lower()
+        codes[prefix+t]=(m,t,idx)
     for m,groups in CODES.items():
         for idx,group in enumerate(groups):
             for t in group.split():
@@ -33,6 +36,6 @@ def supplementary():
                 ts=datetime.strptime(a[30],fmt).replace(tzinfo=ZoneInfo('America/New_York' if m=='US' else 'Asia/Shanghai'))
                 p,ch=float(a[3]),float(a[32])
                 if not (math.isfinite(p) and p>0 and math.isfinite(ch) and 0<=(now()-ts).days<=6): continue
-                rows.append(dict(t=t,m=m,n=a[1],s=SECTORS[idx],p=p,ch=ch,vol=None,src='腾讯行情 '+code[2:],tag='备选待复核',epoch=int(ts.timestamp())))
+                rows.append(dict(t=t,m=m,n=META[t][1] if t in META else a[1],s=SECTORS[idx],p=p,ch=ch,vol=None,src='腾讯行情 '+code[2:],tag='备选待复核',epoch=int(ts.timestamp())))
             except (KeyError,ValueError,IndexError):continue
     return rows,len(codes)

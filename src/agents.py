@@ -2,6 +2,7 @@
 import json, sqlite3, os, math, time, httpx
 from contextlib import closing
 from .research import CASES
+from pathlib import Path
 from .market import HOME, ROOT, now, META, SECTORS, FOCUS, digest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -73,7 +74,9 @@ def invoke(provider,skill,data,role):
         instruction+='只返回单个 JSON 对象，字段 ticker 为原代码，action 为 BUY、SELL 或 HOLD，sleeve 为核心或卫星，lots 为整手数，reason 为含异议的中文理由。缺少最新财报与估值依据必须 HOLD，不可从量价单独推断。'
     if skill=='risk-control':
         instruction+='只返回单个 JSON 对象，ticker 为原代码，approved 为布尔值，reason 为中文理由。缺失有效估值、有效财报或反方审查时否决新增风险。'
-    cap=256 if probe else 2200
+    if skill in ('industry-research','company-research','value-investing'):
+        instruction+='正文限制在 350 个汉字内。首句给出可核验判断。随后分列数据依据、反例和下次需核查的指标。切勿编造估值或交易建议。'
+    cap=256 if probe else (6144 if provider=='MOONSHOT' else 2600)
     ceiling=(len((instruction+content).encode())+cap+256)*rate/1e6
     if not math.isfinite(ceiling):return None
     with closing(db()) as c:
@@ -87,7 +90,7 @@ def invoke(provider,skill,data,role):
         c.commit()
     body={'model':model,'messages':[{'role':'system','content':instruction},{'role':'user','content':content}]}
     body['max_completion_tokens' if provider=='OPENAI' else 'max_tokens']=cap
-    if provider=='DEEPSEEK' and model.startswith('deepseek-v4'):
+    if provider=='DEEPSEEK' and model.startswith(('deepseek-v4','deepseek-flash')):
         body['thinking']={'type':'disabled'}
     if provider=='MOONSHOT' and model.startswith(('kimi-k2.5','kimi-k2.6')):
         body['thinking']={'type':'disabled'}
@@ -132,6 +135,22 @@ def probe_one(provider):
         return row[0] if row else '预算不足'
 
 
+def checked_call(provider,skill,data,role):
+    # Only re-use the same role, model, instructions and complete evidence.
+    if not configured(provider):return invoke(provider,skill,data,role)
+    identity=digest([provider,os.getenv('AIC_'+provider+'_MODEL'),role,skill,SKILLS[skill],
+                     digest(Path(__file__).read_text(encoding='utf8')),data])
+    with closing(db()) as c:
+        row=c.execute('select v from state where k=?',['voice:'+identity]).fetchone()
+    if row:
+        v=json.loads(row[0])
+        if v.get('source')==digest(data) and v.get('role')==role and v.get('text'):return v
+    answer=invoke(provider,skill,data,role)
+    if answer:
+        with closing(db()) as c:
+            c.execute('insert or replace into state values(?,?)',('voice:'+identity,json.dumps(answer)))
+    return answer
+
 def research(snap):
     results=[]
     blocked=set()
@@ -142,7 +161,7 @@ def research(snap):
             evidence={'filing':record['filing'],'asOf':snap['at'],'stock':{k:v for k,v in r.items() if k!='series'},'peers':[{k:a[k] for k in ('t','ch')} for a in snap['rows'] if a['s']==r['s']][:12],'question':question}
             def worker(spec):
                 if spec[0] in blocked:return None
-                return invoke(*spec[:2],evidence,spec[2])
+                return checked_call(*spec[:2],evidence,spec[2])
             with ThreadPoolExecutor(3) as pool:
                 record['voices']=[v for v in pool.map(worker,[('DEEPSEEK','industry-research','行业研究员'),('MOONSHOT','company-research','公司分析师'),('OPENAI','value-investing','反方审查员')]) if v]
             if len(record['voices'])<3:
@@ -150,7 +169,7 @@ def research(snap):
                 record['decision']='审议未齐，禁止生成模拟指令'
             if len(record['voices'])==3:
                 for role,skill in [('投资委员会','investment-debate'),('独立风险审查','risk-control')]:
-                    v=invoke('OPENAI',skill,{'stock':t,'date':snap['at'],'reports':record['voices'],'evidence':evidence},role)
+                    v=checked_call('OPENAI',skill,{'stock':t,'date':snap['at'],'reports':record['voices'],'evidence':evidence},role)
                     if not v:break
                     record['voices'].append(v)
         results.append(record)

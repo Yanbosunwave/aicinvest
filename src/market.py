@@ -91,6 +91,36 @@ def batch(m):
     except Exception as exc:
         return [],dict(m=m,total=None,hits=0,error=type(exc).__name__)
 
+def combine(history,quotes):
+    # Keep the most recent price. Older bars are historical evidence only.
+    instruments={(r['m'],r['t']):r for r in history}
+    for r in quotes:
+        key=r['m'],r['t']
+        prev=instruments.get(key)
+        if prev and prev.get('epoch',0)>=r.get('epoch',0):continue
+        item=r.copy()
+        if prev and prev.get('series'):
+            item.update(series=prev['series'],seriesSource=prev['src'])
+        instruments[key]=item
+    return list(instruments.values())
+
+def current_rows(rows,coverage,at):
+    from .sessions import fresh,session_date
+    ids=dict(zip(PROVIDERS,FOCUS))
+    accepted=[]
+    for r in rows:
+        ticker=ids[r['m']]
+        try:
+            if fresh(ticker,r['epoch'],at):
+                r['session']=session_date(ticker,r['epoch'])
+                accepted.append(r)
+        except (KeyError,ValueError,TypeError,OverflowError,IndexError,OSError):
+            continue
+    for c in coverage:
+        valid=sum(r['m']==c['m'] for r in accepted)
+        c.update(excluded=c['hits']-valid,hits=valid)
+    return accepted
+
 def scan(mode):
     if mode=="demo":
         rows=demo()
@@ -103,12 +133,14 @@ def scan(mode):
             from .history import sample
             from .universe import supplementary
             extras,count=supplementary()
-            backup=sample()+extras
+            backup=combine(sample(),extras)
             for c in coverage:
                 if not c["hits"]:
                     found=[r for r in backup if r["m"]==c["m"]]
                     rows.extend(found)
                     c.update(hits=len(found),error=c["error"]+" · 备用名单")
+    if mode=='live':
+        rows=current_rows(rows,coverage,now())
     medians={m:statistics.median(a['ch'] for a in rows if a['m']==m) for m in {r['m'] for r in rows}}
     for r in rows:
         median=medians[r['m']]

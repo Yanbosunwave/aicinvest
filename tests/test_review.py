@@ -41,6 +41,6 @@ def test_evo():
         def batch(m):
             rs=[] if m in failed else [r.copy() for r in rows if r['m']==m]
             return rs,dict(m=m,hits=len(rs),error='fixture')
-        with patch.object(market,'batch',batch),patch.object(history,'sample',return_value=rows),patch.object(universe,'supplementary',return_value=([],0)):
+        with patch.object(market,'current_rows',side_effect=lambda rows,*_:rows),patch.object(market,'batch',batch),patch.object(history,'sample',return_value=rows),patch.object(universe,'supplementary',return_value=([],0)):
             result=market.scan('live')['rows']
             assert len(result)==len(set(r['t'] for r in result))==24
