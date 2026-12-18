@@ -69,11 +69,15 @@ def view(c,at,day='',event='',ticker=''):
     start=at.replace(hour=0,minute=0,second=0,microsecond=0).isoformat()
     last=c.execute('select * from daily where day=?',[day]).fetchone() if day else c.execute('select * from daily order by day desc limit 1').fetchone()
     heartbeat=ev.read(c,'heartbeat')
-    rows=[decode(x,'impact') for x in c.execute("""select * from inbox order by (level=4 and expires>?) desc,
-        stamp desc,level desc limit 120""",[at.isoformat()])]
+    rows=[decode(x,'impact') for x in c.execute("""select * from inbox where stamp>=? or (level=4 and expires>?)
+        order by (level>=3 and expires>?) desc,level desc,stamp desc""",[start,at.isoformat(),at.isoformat()])]
     counts=dict(c.execute('select level,count(*) from inbox where stamp>=? group by level',[start]))
     sources=[dict(r) for r in c.execute('select * from sources order by failures desc,kind')]
-    for s in sources:s.update(due=datetime.fromtimestamp(s['due'],TZ).isoformat())
+    for s in sources:
+        s.update(due=datetime.fromtimestamp(s['due'],TZ).isoformat())
+        if s['kind']=='market':
+            latest=c.execute("select max(stamp) from marks where json_extract(data,'$.m')=?",[s['name']]).fetchone()[0]
+            s.update(providerTime=latest)
     recent=[dict(r) for r in c.execute("""select stamp,model,role,department,attempt,event,status,estimate,tokens
         from calls join spend on uid=spend.rowid order by uid desc limit 40""")]
     ideas=[]
@@ -81,8 +85,9 @@ def view(c,at,day='',event='',ticker=''):
     if any(r['status']!='ok' for r in recent):ideas.append('用失败样本回放输出格式与长度，统计完整签核率和每次成本。')
     history=[decode(x,'record') for x in c.execute('select * from review order by stamp desc limit 60')]
     if any(not x['record']['signed'] for x in history):ideas.append('核对未签核的证据与角色，保持禁单，补审前验证快照时效。')
+    total=c.execute('select count(*) from review where stamp>=?',[start]).fetchone()[0]
     provisional=bulletin.build(c,last['cutoff'] if last else start,at.isoformat())[0]
-    return dict(heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
+    return dict(reviewCount=total,heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
         lastSuccess=ev.read(c,'last_success'),authority=ev.read(c,'authority',investment.OFF),
         sources=sources,today=str(at.date()),brief=decode(last,'detail') if last else None,preview=provisional,
         days=[r[0] for r in c.execute('select day from daily order by day desc')],

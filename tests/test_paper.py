@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from unittest.mock import patch
 import json,pytest,httpx
 
+CONTROL=dict(mode='enabled',epoch='fixture')
 stamp=datetime(2026,12,17,20,30,tzinfo=TZ)
 def evidence(at=stamp,ts=None,confirmed=True,symbol='NVDA'):
     t=symbol
@@ -17,11 +18,14 @@ def evidence(at=stamp,ts=None,confirmed=True,symbol='NVDA'):
     voices=[dict(role=x,text='test') for x in ['行业研究员','公司分析师','反方审查员','投资委员会','独立风险审查']]
     voices[3]['text']=json.dumps(dict(ticker=t,action='BUY',sleeve='核心',reason='fixture',lots=100))
     voices[4]['text']=json.dumps(dict(ticker=t,approved=confirmed,reason='fixture'))
-    return dict(hash=digest(snap),snap=snap,companies=[dict(t=t,filing=dict(published='2026-12-14'),voices=voices)])
+    snap.update(epoch='fixture',portfolio={'positions':{},'cash':CAPITAL},
+        valuation={t:dict(snapshot='test',forward12={'net':1},price=115,values=[90,140,180],asOf='2026-12-16')})
+    for v in voices:v.update(source='test')
+    return dict(hash=digest(snap),snap=snap,companies=[dict(t=t,filing=dict(published='2026-12-14',current=True,url='https://example.org'),voices=voices,evidence='test',signatures=['test','test'])])
 
 def planned():
     state=paper.empty()
-    paper.advance(state,evidence(),stamp)
+    paper.advance(state,evidence(),stamp,control=CONTROL)
     return state,state['orders'][0]
 
 def test_calendar():
@@ -34,12 +38,12 @@ def test_deadline_and_dedup():
     s,o=planned()
     next_open=opening('NVDA',stamp)
     with pytest.raises(ValueError):paper.decide(s,o['id'],'批准',100,next_open)
-    paper.advance(s,evidence(next_open+timedelta(hours=1),next_open),next_open+timedelta(hours=1))
+    paper.advance(s,evidence(next_open+timedelta(hours=1),next_open),next_open+timedelta(hours=1),control=CONTROL)
     assert o['CIO']['status']=='未回复失效'
     assert s['books']['AI']['positions']['NVDA']['qty']==100
     assert s['books']['CIO']['nav']==CAPITAL
     assert o['AI']['price']==113
-    paper.settle(s,evidence(next_open,next_open)['snap'],next_open)
+    paper.settle(s,evidence(next_open,next_open)['snap'],next_open,control=CONTROL)
     assert len(s['books']['AI']['fills'])==1
 
 @pytest.mark.parametrize('action,qty,expected',[('拒绝',0,0),('修改',35,35),('批准',0,100)])
@@ -49,7 +53,7 @@ def test_cio(action,qty,expected):
     paper.decide(s,o['id'],action,qty,stamp)
     with pytest.raises(ValueError):paper.decide(s,o['id'],action,qty,stamp)
     due=opening('NVDA',stamp)
-    paper.settle(s,evidence(due,due)['snap'],due)
+    paper.settle(s,evidence(due,due)['snap'],due,control=CONTROL)
     assert s['books']['CIO']['positions'].get('NVDA',{}).get('qty',0)==expected
 
 def test_no_substitution():
@@ -57,9 +61,9 @@ def test_no_substitution():
     due=opening('NVDA',stamp)
     snap=evidence(due,due)['snap']
     snap['fx']={}
-    paper.settle(s,snap,due)
+    paper.settle(s,snap,due,control=CONTROL)
     assert not s['books']['AI']['fills']
-    paper.settle(s,snap,due+timedelta(hours=25))
+    paper.settle(s,snap,due+timedelta(hours=25),control=CONTROL)
     assert o['AI']['status']=='报价窗口已过'
 
 def test_incomplete_or_stale():
@@ -70,7 +74,7 @@ def test_incomplete_or_stale():
         if change=='incomplete':c['voices'].pop(1)
         if change=='stale':c['filing']['published']='2022-12-01'
         if change=='mismatch':c['voices'][3]['text']='{}'
-        paper.advance(s,out,stamp)
+        paper.advance(s,out,stamp,control=CONTROL)
         assert not s['orders']
 
 @pytest.mark.parametrize('status,result',[(401,'HTTP 401'),(429,'HTTP 429'),(200,'ok')])

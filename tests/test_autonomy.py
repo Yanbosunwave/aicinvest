@@ -20,7 +20,7 @@ def packet(state,ctrl,action='BUY',lots=100):
     snap.update(rows=[],portfolio=copy.deepcopy(state['books']['AI']),epoch=ctrl['epoch'],
         valuation={'NVDA':dict(values=[90,140,180],price=115,forward12={'net':1},asOf='2026-12-16',snapshot='fixture')})
     co=out['companies'][0]
-    co.update(question='hypothesis',stop='margin',check='profit',evidence='e',decision='pending')
+    co.update(question='hypothesis',stop='margin',check='profit',evidence='e',signatures=['e','e'],decision='pending')
     co['filing'].update(current=True,url='https://example.com')
     for v in co['voices']:v.update(source='e')
     vote=co['voices'][3]
@@ -60,7 +60,9 @@ def test_pause(c):
     paper.settle(state,evidence(due,due)['snap'],due,ctrl)
     assert not state['books']['AI']['fills']
     legacy=paper.empty()
-    paper.advance(legacy,evidence(),stamp)
+    paper.advance(legacy,evidence(),stamp,control=dict(mode='enabled',epoch='fixture'))
+    assert legacy['orders'][0]['AI']['status']=='待开盘'
+    legacy['orders'][0].pop('epoch')
     paper.settle(legacy,evidence(due,due)['snap'],due,ctrl)
     assert not legacy['books']['AI']['fills']
 
@@ -92,3 +94,9 @@ def test_daily(c,tmp_path):
     assert '异常' in rows[0]['body'] and '1只' in rows[0]['body']
     assert json.loads(rows[1]['detail'])['late'] and json.loads(rows[1]['detail'])['riskChecks']==1
     assert '缺报' in rows[-1]['body']
+
+def test_no_implicit_authority():
+    s=paper.empty()
+    paper.advance(s,evidence(),stamp)
+    assert s['orders'][0]['AI']['status']=='未授权失效'
+    assert s['orders'][0]['CIO']['status']=='待审批'

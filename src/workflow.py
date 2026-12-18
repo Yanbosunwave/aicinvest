@@ -119,6 +119,11 @@ def analyze(c,row,at,cache):
     active=row['expires']>at.isoformat()
     targets=impact['targets']
     reports={}
+    original=None
+    if active and row['kind']=='policy':
+        from .policy import verify
+        src=c.execute("select raw from evidence where event=? and source='BIS' limit 1",[eid]).fetchone()
+        if src:original=verify(json.loads(src[0]))
     if active and row['kind']=='filing':
         for t in set(impact['direct']) & set(FOCUS):
             reports[t]=filings.latest(t)
@@ -140,12 +145,13 @@ def analyze(c,row,at,cache):
         (select 1 from json_each(i.impact,'$.direct') where value in (select value from json_each(?)))
         order by stamp desc limit 8""",((at-timedelta(days=7)).isoformat(),eid,ev.encode(impact['direct'])))]
     note='历史补录，不触发交易' if not active else '线索已归档，待原文验证'
+    if original and original['verified']:note='已匹配原文机构与编号，待核行业影响'
     if active and row['kind']=='price':note='存在同期线索，因果待核' if links else '未匹配公告，不能推断基本面变化'
     if active and row['kind']=='risk':note='暂停新增风险，复核超限仓位及减仓情景'
     if active and row['level']>=3 and targets:
         c.execute("insert or ignore into jobs values(?,?,'Waiting',0,?,?,?)",
                   (eid,'committee',at.isoformat(),at.isoformat(),ev.encode(dict(note='等待授权、完整密钥及预算'))))
-    ev.finish(c,row,'local',at,dict(note=note,related=links,financial=reports,risk=risk,
+    ev.finish(c,row,'local',at,dict(note=note,original=original,related=links,financial=reports,risk=risk,
         firms=list(notes),review={t:notes[t] for t in targets if t in notes}))
     c.commit()
 
@@ -171,6 +177,8 @@ def committee(c):
     trigger=dict(id=row['id'],level=row['level'],kind=row['kind'],expires=row['expires'],**row['impact'])
     # Raw external prose is never inserted into model instructions.
     trigger['reason']=row['reason']
+    local=json.loads(c.execute("select result from jobs where event=? and stage='local'",[row['id']]).fetchone()[0])
+    trigger['original']=local.get('original')
     trigger['facts']=[]
     for src in c.execute('select raw,verification from evidence where event=? limit 4',[row['id']]):
         item=json.loads(src['raw'])

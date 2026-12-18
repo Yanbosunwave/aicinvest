@@ -18,6 +18,10 @@ function Evidence({id}:{id:string}){
  <details><summary>审议 {info.decisions.length} 条 · 模拟提案 {info.orders.length} 笔</summary>{detail([...info.decisions,...info.orders])}</details>
  </div>
 }
+function Job({j}:any){
+ const [open,set]=useState(false)
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>{j.status}　{j.stage==='local'?'本地研究':'投委会'}　{j.title} · {date(j.updated)}</summary>{open&&<Evidence id={j.event}/>}</details>
+}
 function Event({e}:{e:any}){
  const [open,set]=useState(false)
  return <details onToggle={x=>set(x.currentTarget.open)}><summary>{grade(e.level)}　{e.title}　<small>{e.impact.sectors.join(' / ')} · {date(e.stamp)}</small></summary>{open&&<Evidence id={e.id}/>}</details>
@@ -46,11 +50,12 @@ export function Operations({page,d,action,go,pending}:any){
  {mode==='enabled'&&<button disabled={pending} onClick={()=>action('authority/paused',{})}>立即暂停</button>}
  {mode!=='closed'&&<button className="soft" disabled={pending} onClick={()=>action('authority/closed',{})}>关闭自动模拟</button>}
  </article>
- const decisions=<article><h3>审议轨迹 · 今日 {o.reviews.filter((r:any)=>r.stamp.startsWith(o.today)).length} 条</h3>
+ const decisions=<article><h3>审议轨迹 · 今日 {o.reviewCount} 条</h3>
  {o.reviews.length===0&&<p>新版尚无审议记录。历史模型意见仍保留在投委会。</p>}
  {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {r.action}</b>　{r.record.check}</summary>
  <p>持股 {r.record.current} → {r.record.target}　预计金额 ¥{money(r.record.amount)}　{r.record.invalidate}</p>{detail(r.record)}</details>)}</article>
  return <div className="ops">
+ {o.sources.some((s:any)=>s.failures>=3)&&<article className="urgent">数据源连续失败　{o.sources.filter((s:any)=>s.failures>=3).map((s:any)=>s.name+' · '+s.error).join('，')}</article>}
  {o.alerts.length>0&&<article className="urgent"><strong>重大风险 · L4</strong>　{o.alerts.join('　')}</article>}
  {page===0&&<article className="dispatch"><div className="opshead"><strong>{b?b.day+' ｜ 智研资本每日简报'+(b.detail.late?' · 补报':''):'今日工作记录 · 尚未结报'}</strong>
  <button className="soft" onClick={()=>go(8)}>{o.active?'监控运行中':'监控心跳待核'}　市场监测 ↗</button></div>
@@ -68,9 +73,9 @@ export function Operations({page,d,action,go,pending}:any){
  {[4,3,2,1,0].map(i=><button className={level===i?'':'soft'} key={i} onClick={()=>filter(i)}>L{i}　{o.levels[i]||0}</button>)}</div>
  <details><summary>数据源 {o.sources.length}　·　{ o.sources.filter((s:any)=>s.failures).length } 个异常</summary>
  <div className="sourcegrid">{o.sources.map((s:any)=><div key={s.name}><strong>{s.name}</strong>　<b className={s.failures?'warn':''}>{s.error|| (s.success?'已响应':'待核')}</b>
- <small>间隔 {s.frequency}s　连续失败 {s.failures}<br/>检查 {date(s.checked)}<br/>成功 {date(s.success)}<br/>下次 {date(s.due)}</small></div>)}</div></details>
- <details><summary>任务队列 · 最近 {o.jobs.length} 条</summary>{o.jobs.map((j:any)=><p key={j.event+j.stage}>{j.status}　{j.stage}　{j.title} · {date(j.updated)}</p>)}</details>
- <h4>最近事件 · 按级别筛选</h4><div className="oplist">{activities.map((e:any)=><Event key={e.id} e={e}/>)}{!activities.length&&<small>当前范围内暂无匹配事件</small>}</div></article>
+ <small>间隔 {s.frequency}s　连续失败 {s.failures}<br/>检查 {date(s.checked)}<br/>成功 {date(s.success)}<br/>下次 {date(s.due)}{s.providerTime&&<><br/>供应商 {s.providerTime}</>}</small></div>)}</div></details>
+ <details><summary>任务队列 · 最近 {o.jobs.length} 条</summary>{o.jobs.map((j:any)=><Job key={j.event+j.stage} j={j}/>)}</details>
+ <h4>今日入库与未过期重大事件 · 按级别筛选</h4><div className="oplist">{activities.map((e:any)=><Event key={e.id} e={e}/>)}{!activities.length&&<small>当前范围内暂无匹配事件</small>}</div></article>
  <article><h3>公司组织架构</h3><div className="orgline">黄彦博 · Founder & CIO　→　AI COO · 规则调度与预算检查</div>
  <div className="sourcegrid org">{o.departments.map((r:any)=><div key={r.code}><div className="opshead"><strong>{r.code}　{r.name}</strong><b>{r.status}</b></div>
  <p>{r.posts.join('　')}</p><small>{r.flow}<br/>{r.task||r.kpi+' '+r.count}<br/>最近成果 {date(r.last)}</small>

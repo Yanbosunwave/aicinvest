@@ -58,3 +58,44 @@ def test_holdout():
     s['NVDA'][-1]=('59',1)
     b=replay(s)['NVDA']
     assert a['train']==b['train'] and a['test']!=b['test']
+
+
+def test_filing_workflow(c,monkeypatch):
+    from src import workflow as w
+    calls=[]
+    monkeypatch.setattr(w.filings,'latest',lambda t:calls.append(t) or {'current':False})
+    monkeypatch.setattr(w.profiles,'refresh',lambda:calls.append('reports'))
+    monkeypatch.setattr(w.valuation,'refresh',lambda:calls.append('forecast'))
+    monkeypatch.setattr(w,'datasets',lambda:({},{},{}))
+    ev.ingest(c,item(),AT)
+    w.analyze(c,ev.claim(c,'local',AT),AT,[])
+    assert calls==['NVDA','reports','forecast']
+    assert ev.claim(c,'committee',AT)['kind']=='filing'
+    ev.ingest(c,item(title='更正 NVIDIA quarterly results'),AT)
+    assert c.execute('select max(version) from inbox').fetchone()[0]==2
+    assert not ev.claim(c,'committee',AT+timedelta(days=1))
+
+
+def test_policy_original():
+    from src.policy import verify
+    sample={'source':'BIS','document':'2026-12345','stamp':'2026-12-15'}
+    with patch('src.policy.requests.get') as get:
+        r=get.return_value.__enter__.return_value
+        r.status_code=200
+        r.raw.read.return_value=b'Bureau of Industry and Security FR Doc. 2026-12345 Semiconductor'
+        assert verify(sample)['verified']
+        assert not verify(dict(sample,document='2026-00001'))['verified']
+        assert not verify(dict(sample,document='https://example.org'))
+        assert get.call_count==2
+
+
+def test_permissions(c):
+    from src.app import app
+    from fastapi.testclient import TestClient
+    client=TestClient(app)
+    assert client.post('/api/authority/enabled').status_code==403
+    assert client.get('/api/operations').json()['authority']['mode']=='closed'
+    client.headers['x-desk']=client.get('/api/desk').json()['nonce']
+    for mode in ('enabled','paused','enabled','closed'):
+        assert client.post('/api/authority/'+mode).json()['mode']==mode
+    assert client.post('/api/authority/unlimited').status_code==422

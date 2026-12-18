@@ -200,7 +200,9 @@ def research(snap):
                 record['decision']='审议未齐，禁止生成模拟指令'
             if len(record['voices'])==3:
                 for role,skill in [('投资委员会','investment-debate'),('独立风险审查','risk-control')]:
-                    v=scoped('OPENAI',skill,{'stock':t,'date':snap['at'],'reports':record['voices'],'evidence':evidence},role)
+                    bundle={'stock':t,'date':snap['at'],'reports':record['voices'],'evidence':evidence}
+                    record.setdefault('signatures',[]).append(digest(bundle))
+                    v=scoped('OPENAI',skill,bundle,role)
                     if not v:break
                     record['voices'].append(v)
         results.append(record)

@@ -8,7 +8,7 @@ import requests
 from .market import HOME, now
 from .quarter_feed import symbol, universe, atomic, store_payload, read_payload
 
-FLOWS = """TotalRevenue OperatingIncome EBIT NetIncomeCommonStockholders NetIncome
+FLOWS = """TotalRevenue OperatingIncome EBIT EBITDA NetIncomeCommonStockholders NetIncome
 OperatingCashFlow FreeCashFlow CapitalExpenditure DepreciationAndAmortization
 ChangeInWorkingCapital StockBasedCompensation DilutedAverageShares DilutedEPS""".split()
 STOCKS = """CashAndCashEquivalents CashCashEquivalentsAndShortTermInvestments TotalDebt

@@ -55,6 +55,7 @@ def prices(symbols,snap,at):
     return px,fx
 
 def settle(state,snap,at,control=None):
+    control=control or {}
     expire(state,at)
     for o in sorted(state['orders'],key=lambda o:o['due']):
         due=datetime.fromisoformat(o['due'])
@@ -63,7 +64,7 @@ def settle(state,snap,at,control=None):
         for name,book in state['books'].items():
             rec=o[name]
             if rec['status']!='待开盘':continue
-            if name=='AI' and control is not None:
+            if name=='AI':
                 if not authorized(control,o):
                     rec.update(status='未授权失效')
                     continue
@@ -105,8 +106,8 @@ def gate(snap,c,vote,at,qty,book):
     t=c['t']
     if t not in FOCUS or not c.get('evidence'):raise ValueError('缺冻结研究证据')
     if any(v.get('source')!=c['evidence'] for v in c['voices'][:3]):raise ValueError('研究引用不符')
-    for i in [3,4]:
-        if not c['voices'][i].get('source'):raise ValueError('缺少签核溯源')
+    refs=[v.get('source') for v in c['voices'][3:]]
+    if not all(refs) or refs!=c.get('signatures'):raise ValueError('投委会或风控引用不符')
     trigger=snap.get('trigger')
     if trigger and (trigger['expires']<=at.isoformat() or t not in trigger['targets']):
         raise ValueError('事件过期或标的不匹配')
@@ -131,7 +132,9 @@ def gate(snap,c,vote,at,qty,book):
         if not any(x.get('session')==observed.get('session') and x.get('price') and
                    abs(observed['p']/x['price']-1)<.02 for x in trigger.get('facts',[])):
             raise ValueError('异动尚未由独立行情确认')
-    if trigger and trigger['kind']=='filing' and (t not in trigger['direct'] or c['filing']['published']<trigger['published'][:10]):
+    if trigger and trigger['kind']=='filing' and (t not in trigger['direct'] or
+            c['filing']['published']<trigger['published'][:10] or not v.get('period') or
+            v['period']<c['filing']['period'][-10:]):
         raise ValueError('新披露尚未核验')
 
 
@@ -154,9 +157,8 @@ def advance(state,out,at,resume=False,control=None):
             identity=digest([t,due.isoformat()])
             if any(o['id']==identity for o in state['orders']):raise ValueError('本次开盘已有提案')
             qty=LOT[t]*vote['lots']*(1 if vote['action'] in ('BUY','ADD') else -1)
-            if control is not None:
-                gate(snap,c,vote,at,qty,state['books']['AI'])
-                if qty>0 and control.get('blocked'):raise ValueError('组合风险暂停新增敞口')
+            gate(snap,c,vote,at,qty,state['books']['AI'])
+            if qty>0 and (control or {}).get('blocked'):raise ValueError('组合风险暂停新增敞口')
             symbols={t}.union(state['books']['AI']['positions'])
             px,fx=prices(symbols,snap,at)
             if qty>0:
@@ -172,7 +174,7 @@ def advance(state,out,at,resume=False,control=None):
                 quotes['CIO']=dict(px=hp,fx=hf)
             except ValueError as e:cio=dict(qty=0,status='风控阻断',message=str(e))
             epoch=snap.get('epoch')
-            active=control is None or authorized(control,{'epoch':epoch})
+            active=authorized(control or {},{'epoch':epoch})
             state['orders'].append(dict(**order,px=px,fx=fx,epoch=epoch,quotes=quotes,event=snap.get('trigger',{}).get('id'),due=due.isoformat(),created=at.isoformat(),
                 source=out['hash'],reason=vote['reason'],AI=dict(qty=qty,status='待开盘' if active else '未授权失效'),CIO=cio))
             message='签核通过，等待开盘' if active else 'AI 自动模拟未授权，仅供人工审批'
