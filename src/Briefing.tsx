@@ -1,3 +1,4 @@
+import {Price,PriceTrace,quoteDate} from './Quote'
 import {Field,Icon} from './Terminal'
 import React,{useState} from 'react'
 
@@ -48,13 +49,9 @@ function vote(c:any){
  return {title:title||'尚未形成决议',reason:v?.reason,risk:risk?.reason,approved:risk?.approved}
 }
 
-function Spark({series}:any){
+function Spark({series,t,m}:any){
  if(!series?.length)return null
- const values=series.map((q:any)=>q.p),a=Math.min(...values),b=Math.max(...values)
- const points=values.map((x:number,i:number)=>[i*100/Math.max(1,values.length-1),26-(x-a)/(b-a||1)*24].join(',')).join(' ')
- return <svg viewBox="0 0 100 28" width="94" height="28" role="img" aria-label="历史价格走势">
- <title>{series[0].day} 至 {series.at(-1).day}，价格 {values[0]} → {values.at(-1)}</title>
- <polyline points={points} stroke={values.at(-1)>=values[0]?'var(--rise)':'var(--fall)'} strokeWidth="1.8" fill="none" /></svg>
+ return <PriceTrace mini code={t} market={m} a={series.map((q:any)=>[q.day||quoteDate({...q,m,epoch:q.ts}),q.p])}/>
 }
 
 export function Briefing({d,rows,books,go,inspect,find}:any){
@@ -96,7 +93,7 @@ export function Briefing({d,rows,books,go,inspect,find}:any){
  const r=rows.find((x:any)=>x.t==c.t),v=vote(c)
  return <button className="focusitem" key={c.t} onClick={()=>inspect(c.t)}>
  <div><b>{d.names[c.t]}</b> <small>{c.t}</small><span>{v.title}　{c.voices.length}/5</span><div className="steps">{roles.map(role=><i key={role} title={role} className={c.voices.some((v:any)=>v.role==role)?'complete':''}/>)}</div></div>
- <div><Spark series={snap.bars?.[c.t]||r?.series}/><em className={tone(r?.ch)}>{r?pct(r.ch):'报价待更新'}</em></div>
+ <div><Spark t={c.t} m={r?.m} series={snap.bars?.[c.t]||r?.series}/><em className={tone(r?.ch)}>{r?pct(r.ch):'报价待更新'}</em></div>
  <p>{concise(v.reason||c.voices.find((x:any)=>x.role===roles[0])?.text||c.question).split('。')[0].replace(/[。？?]$/,'')}{c.voices.length?'。':'？'}</p>
  </button>})}</article>
  <article className="rotation"><h3><Icon name="network"/>板块温度　<small>涨跌幅中位数</small></h3>
@@ -113,7 +110,7 @@ export function Hearing({d,ticker,pick,rows,go}:any){
  const v=vote(c),r=rows.find((a:any)=>a.t==c.t),filing=c.filing
  return <div className="hearing"><div className="chooser">{co.map((a:any)=><button key={a.t} onClick={()=>pick(a.t)} className={a.t===c.t?'':'soft'}>{d.names[a.t]}　{a.voices.length}/5</button>)}</div>
  {!d.canResume&&!r&&<aside>本次审议引用的报价与同市场最近交易日不一致，暂停使用旧价格。</aside>}
- <article><div className="rowhead"><h3>{c.question}</h3><small>{c.t}　{r?cash[r.m]+r.p+' · '+pct(r.ch):'本期无有效报价'}</small></div>
+ <article><div className="rowhead"><h3>{c.question}</h3><small>{c.t}　{r?<Price code={r.t} price={r.p} day={day(r)} currency={r.m}>{cash[r.m]+r.p+' · '+pct(r.ch)}</Price>:'本期无有效报价'}</small></div>
  <div className="decision"><div><b>{v.title}</b><p>{v.reason||'缺少可验证的投决意见，不生成方向性结论。'}</p></div>
  <div><b>{v.approved===true?'模型风控同意':v.approved===false?'模型风控否决':'风控尚未签核'}</b><p>{v.risk||c.decision}</p></div></div>
  <p><b>下一次核查　</b>{c.check} {c.stop}</p>

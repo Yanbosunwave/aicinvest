@@ -1,0 +1,26 @@
+.chainlab{min-width:0;--glow:color-mix(in srgb,var(--accent) 11%,var(--surface))}
+.chainlab .cflex,.ctabs,.ctools,.cpeers,.ctoggle{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chainlab .cflex{justify-content:space-between}.chainlab h2{font-size:21px;line-height:1.45;margin:3px 0}.chainlab h3{font-size:16px;margin:7px 0}.chainlab p{line-height:1.75;font-size:14px;margin:7px 0 14px}
+.chainlab article{min-width:0;margin:0;padding:20px}.chainlab .ctabs{margin:6px 0 16px;gap:4px;border-bottom:1px solid var(--edge)}
+.ctabs button,.ctoggle button,.chainlab .cticker,.chainmap button{background:transparent;color:var(--muted);border-radius:0;box-shadow:none;filter:none}
+.ctabs button{flex:1;white-space:nowrap;border:0;border-bottom:2px solid transparent;padding:12px 8px;font-size:14px}
+.ctabs button[aria-pressed=true],.ctabs button:hover,.ctoggle button[aria-pressed=true]{color:var(--accent);background:var(--glow);border-color:var(--accent)}
+.stageheads{display:grid;grid-template-columns:28% 28% 28%;justify-content:space-between;margin:19px 0 9px}.stageheads small,.mstage,.nodeinfo>small{letter-spacing:1.5px;color:var(--accent)}
+.chainmap{display:grid;position:relative;grid-auto-flow:column;grid-template-columns:repeat(3,28%);grid-template-rows:120px 120px;row-gap:16px;justify-content:space-between;margin-bottom:14px}
+.chainmap .wires{position:absolute;inset:0;height:100%;width:100%;pointer-events:none}.wires path{fill:none;stroke:var(--muted);opacity:.48;stroke-width:1.4;vector-effect:non-scaling-stroke}.wires .lit path{stroke:var(--accent);opacity:1;stroke-width:2.3}
+.chainmap button{z-index:1;margin:0;width:100%;display:flex;min-width:0;flex-direction:column;justify-content:center;gap:8px;text-align:left;padding:13px 16px;background:var(--sheet);border:1px solid var(--edge);border-radius:10px}
+.chainmap button span{display:flex;align-items:center;width:100%;justify-content:space-between;gap:5px}
+.chainmap b{font-size:16px;color:var(--fg)}.chainmap small,.chainmap em{display:block;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chainmap i,.chainlab em{font-style:normal}.chainmap button span i{font:12px var(--mono);color:var(--muted);display:inline;width:auto;height:auto;border-radius:0;padding:0;background:none}.chainmap em{font-size:12px;color:var(--accent)}
+.chainmap .neighbor{border-color:color-mix(in srgb,var(--accent) 50%,var(--edge))}
+.chainmap button:hover,.chainmap button[aria-pressed=true]{background:var(--glow);border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)}.chainmap button[aria-pressed=true] b,.nodeinfo p b{color:var(--accent)}
+.clower,.newsgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}.chainlab .chainmap>small.mstage{display:none}
+.cpeers{padding:10px 0;border-block:1px solid var(--edge);margin:8px 0 18px}.chainlab .cticker{width:100%;display:flex;align-items:center;gap:10px;padding:12px 0;text-align:left;border:0;border-bottom:1px solid var(--edge)}.cticker b{color:var(--fg)}.cticker em{margin-left:auto;color:var(--accent);white-space:nowrap;font:13px var(--mono)}.cticker:hover b{color:var(--accent)}
+.chainlab .story{border-top:1px solid var(--edge);padding:14px 0;overflow-wrap:anywhere;min-width:0}.story a{color:var(--fg);font-size:16px;line-height:1.6;text-decoration:none}.story a:hover{color:var(--accent);text-decoration:underline}.story .ctype{color:var(--accent);background:var(--glow);border-radius:4px;padding:3px 7px}
+.story p{font-size:14px}.story .watchpoint{color:var(--muted);font-size:13px}.watchpoint b{color:var(--accent)}
+.ctools{margin:16px 0 8px}.ctools input{flex:1;min-width:180px}.ctools select,.ctools input{margin:0}
+.ctoggle{gap:0}.ctoggle button{border:1px solid var(--edge);font-size:14px}.ctoggle button:first-child{border-radius:6px 0 0 6px}.ctoggle button:last-child{border-radius:0 6px 6px 0}
+.newsgrid{column-gap:30px;row-gap:0}.newsgrid .story{display:flex;flex-direction:column}.newsgrid .story>.cflex:last-child{margin-top:auto}
+@media(max-width:1100px){.chainmap b{font-size:14px}.chainmap button{padding:9px}.ctabs button{padding:9px 6px}}
+@media(max-width:760px){.clower,.newsgrid{grid-template-columns:minmax(0,1fr)}.stageheads,.chainmap .wires{display:none}
+.chainlab article{padding:13px}.chainmap{display:grid;grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;gap:8px}.chainlab .chainmap>small.mstage{display:block;grid-column:1/-1;margin-top:4px}.mstage:not(:first-of-type):before{content:"↓  "}.chainmap button{height:auto;min-height:86px;gap:5px}.chainmap button span i{display:none}.chainmap small{font-size:11px}.chainmap em{white-space:normal;font-size:11px}.chainlab h2{font-size:18px}.chainlab .ctabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.ctabs button{padding:8px 0;font-size:12px}.ctools{gap:6px}.ctools input{flex-basis:100%}.ctools select{max-width:42%;padding:9px 4px}.chainlab .ctoggle button{padding:9px}.cticker small{font-size:11px}}

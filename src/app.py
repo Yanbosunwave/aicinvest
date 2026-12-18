@@ -114,6 +114,11 @@ def public_profiles():
     from .profiles import read_files
     return JSONResponse(read_files(),headers={'Cache-Control':'no-store'})
 
+@app.get('/resources.json')
+def research_resources():
+    from .resources import latest
+    return JSONResponse(latest(),headers={'Cache-Control':'no-store'})
+
 @app.get('/valuation.json')
 def valuation_view():
     from .valuation import latest

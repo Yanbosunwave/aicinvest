@@ -1,3 +1,5 @@
+import {nodeFor} from './Industry'
+import {Price,PriceTrace} from './Quote'
 import React,{useState,useEffect,useRef} from 'react'
 import seeds from './catalog.json'
 import './profiles.css'
@@ -19,16 +21,11 @@ function Link({url,children}:{url:string,children:React.ReactNode}){
  return /^https:\/\//.test(url)?<a href={url} target="_blank" rel="noreferrer">{children} ↗</a>:<span>{url}</span>
 }
 
-function History({a,b,label}:{a:Series,b:Series,label:string}){
+function History({a,b,label,code,market}:{code:string,market:string,a:Series,b:Series,label:string}){
  if(!a?.length||!b?.length||a.length!==b.length||a.some(([day],i)=>b[i][0]!==day))return null
- const series=[a,b].map(xs=>xs.map(v=>100*(v[1]/xs[0][1]-1)))
- const bottom=Math.min(...series.flat()),span=Math.max(...series.flat())-bottom||1
- const y=(v:number)=>91-(v-bottom)*84/span
  return <div className="filechart">
  <small>区间涨跌　<i/> 个股　<i/> {label}　·　原币收盘价</small>
- <svg role="img" aria-label={'个股和'+label+'累计涨跌走势'} viewBox="0 0 580 102" preserveAspectRatio="none">
- <path d={'M0 '+y(0)+' H580'} stroke="var(--edge)" strokeDasharray="4 3" />
- {series.map((s,i)=><polyline key={i} fill="none" stroke={i?'var(--muted)':'var(--accent)'} strokeWidth={i?1.4:2.2} vectorEffect="non-scaling-stroke" points={s.map((v,j)=>580*j/(s.length-1)+','+y(v)).join(' ')}/>)}</svg>
+ <PriceTrace a={a} b={b} code={code} market={market} label={label}/>
  <div><small>{a[0][0]}　{a[0][1].toFixed(2)}</small><small>{a.at(-1)![1].toFixed(2)}　{a.at(-1)![0]}</small></div></div>
 }
 const issuerReport:Record<string,string>={
@@ -51,7 +48,7 @@ function Financials({f,old,ticker}:{f?:Fact,old:boolean,ticker:string}){
  <small>{p.notice?'数据商记录日期 '+p.notice:'未提供公告日，仅供当下查阅'}　采集 {f.at.slice(0,10)} · {f.hash.slice(0,8)}</small></div>
  </article>
 }
-export function Profiles({d,panel,demo,target,inspect,values,value}:{values:any,value:(t:string)=>void,d:any,panel:any,demo:boolean,target:string,inspect:(t:string)=>void}){
+export function Profiles({d,panel,demo,target,inspect,values,value,map}:{map:(s:string,i?:number)=>void,values:any,value:(t:string)=>void,d:any,panel:any,demo:boolean,target:string,inspect:(t:string)=>void}){
  const [files,set]=useState<Files>()
  const [key,select]=useState(target),[term,search]=useState(''),[sector,choose]=useState(''),[m,scope]=useState(''),[tier,filter]=useState('')
  const detail=useRef<HTMLDivElement>(null)
@@ -120,17 +117,18 @@ export function Profiles({d,panel,demo,target,inspect,values,value}:{values:any,
  <article><div className="filehead"><div><small>{rank(id)}　/　{s.sector}　/　{markets[s.m]}　{t}</small>
  <h2>{s.n} <small>{s.angle}</small></h2></div>
  <div className="fileprice">
- {row?<><b>{row.p} <small>{currency[s.m]}</small> <span className={sign(row.ch)}>{pct(row.ch)}</span></b><small>{demo?'合成演练':quoteDate+' 行情快照'}</small></>:<small>本轮无对应代码报价</small>}
+ {row?<><b><Price day={demo?'合成演练':quoteDate} price={row.p} currency={s.m} code={t}>{row.p}</Price> <small>{currency[s.m]}</small> <span className={sign(row.ch)}>{pct(row.ch)}</span></b><small>{demo?'合成演练':quoteDate+' 行情快照'}</small></>:<small>本轮无对应代码报价</small>}
  </div></div>
  {xs.length>1&&<div>{xs.map(l=><button className={l.t===t?'':'soft'} key={l.t} onClick={()=>{scope('');search('');select(l.t)}}>{markets[l.m]} {l.t}</button>)}<small> 同一发行人，分别显示股价与报表口径。</small></div>}
  {id==='P'&&<p>原代码 PSTG。旧代码报价不拼入新代码序列。 <Link url="https://investor.everpuredata.com/investor-resources/faqs/default.aspx">公司说明</Link></p>}
  {id==='301398'&&<aside>原存储标签待纠正，暂不参与板块比较。 <Link url="https://static.cninfo.com.cn/finalpage/2026-04-29/1225234732.PDF#page=10">核对主营业务</Link></aside>}
  {id==='300223'&&<small>原简称北京君正。<Link url="https://static.cninfo.com.cn/finalpage/2026-08-12/1225469525.PDF#page=1">证券简称公告</Link></small>}
  {id==='00981'&&<small><Link url="https://www.smics.com/uploads/67f64175/c00981.pdf#page=15">中芯国际上市信息</Link>　投委会审议仅对应港股 00981。</small>}
+ {!demo&&s.sector!=='分类待核'&&<button className="textlink" onClick={()=>map(s.sector,nodeFor(s.sector,t))}>查看{s.sector}产业链 →</button>}
  <p className="filequestion"><b>研究问题　</b>{s.question}</p>
  {!demo&&hist&&s.sector!=='分类待核'?<>
  <div className="filefigs">{[['三个月',hist.ret],['近 20 日',hist.recent],['最大回撤',hist.dd],['年化波动',hist.vol]].map(([k,v])=><div key={k}><small>{k}</small><b className={k==='年化波动'?'':sign(v)}>{k==='年化波动'?v.toFixed(2)+'%':pct(v)}</b></div>)}</div>
- <History a={history?.series[t]||[]} b={history?.series[s.m]||[]} label={panel.markets[s.m].benchmark.name}/>
+ <History code={t} market={s.m} a={history?.series[t]||[]} b={history?.series[s.m]||[]} label={panel.markets[s.m].benchmark.name}/>
  <small>{panel.start} 至 {panel.end}　相对{panel.markets[s.m].benchmark.name} {hist.excess.toFixed(2)} 个百分点　同市场同行涨跌排名 {peers.findIndex(x=>x.t===t)+1} / {peers.length}</small>
  <div className="filefoot">{history?.urls[t]&&<Link url={history.urls[t]}>日线来源</Link>}{history?.extra[t]&&<Link url={history.extra[t]}>腾讯补收盘</Link>}<small>快照 {panel.id.slice(0,12)}</small></div></>:!demo&&<small>暂无可比三个月数据。{panel?.errors[t]}</small>}
  </article>

@@ -4,12 +4,14 @@ import * as ec from 'echarts'
 import './style.css'
 import './brief.css'
 import './terminal.css'
+import {ChainDesk} from './Industry'
+import {Price,quoteDate} from './Quote'
 import {Valuation,useValuation,localValueAnswer} from './Valuation'
 import {Profiles} from './Profiles'
 import {Quarter,PanelLink,usePanel} from './Quarter'
 import {Sidebar,Icon} from './Terminal'
 import {Briefing,Hearing,current,reviewStatus} from './Briefing'
-const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理','估值与盈利预测']
+const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理','估值与盈利预测','产业链图谱','信息资源库']
 const market:any={A:'A 股',HK:'港股',US:'美股'}
 const money=(v:number)=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const color=(v:number)=>v>=0?'up':'down'
@@ -26,6 +28,9 @@ function App(){
  },[dark])
  const panel=usePanel()
  const values=useValuation()
+ const [route,setRoute]=useState({sector:'',node:0})
+ function map(sector:string,node=0){setRoute({sector,node});go(10)}
+ function news(sector:string){setRoute({sector,node:0});go(11)}
  const [company,chooseCompany]=useState('')
  function openFile(t:string){chooseCompany(t);go(3)}
  const [ticker,pick]=useState('')
@@ -44,7 +49,7 @@ function App(){
  const age=Date.now()-Date.parse(data?.snap.at)
  const reviewOpen=age>=0&&age<=1200000
  const list=rows.filter((r:any)=>(!scope||scope==r.m)&&[r.t,r.n,r.s,r.pool].join(' ').toLowerCase().includes(filter.toLowerCase()))
- const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><button className="textlink" onClick={()=>openFile(r.t)}>{r.n}</button><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td>{r.p}</td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
+ const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><button className="textlink" onClick={()=>openFile(r.t)}>{r.n}</button><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td><Price code={r.t} currency={r.m} day={demo?'合成演练':quoteDate(r)} price={r.p}>{r.p}</Price></td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
  const bars=d.sectors.map((s:string)=>{const group=rows.filter((r:any)=>r.s==s);return group.length?+(group.reduce((a:number,x:any)=>a+x.ch,0)/group.length).toFixed(2):null})
  const sectorChart=<Chart options={{grid:{left:98,right:38,top:5,bottom:26},tooltip:{trigger:'axis'},yAxis:{type:'category',data:d.sectors,inverse:true,axisTick:{show:false}},xAxis:{type:'value',axisLabel:{formatter:'{value}%'}},series:[{type:'bar',barWidth:14,data:bars.map((v:any)=>({value:v,itemStyle:{color:v>0?(dark?'#ff807a':'#b34e38'):(dark?'#42dfbc':'#107968')}}))}]}}/>
  const perf=<Chart options={{tooltip:{trigger:'axis'},legend:{data:['AI','CIO']},grid:{left:62,right:24,top:40,bottom:30},xAxis:{type:'category',data:b.AI.curve.map((_:any,i:number)=>'T+'+(i+1))},yAxis:{type:'value',scale:true},series:['AI','CIO'].map((n,i)=>({name:n,type:'line',showSymbol:false,data:b[n].curve.map((v:number)=>+(v-10000000).toFixed(2)),color:i?(dark?'#ffba62':'#ba7025'):(dark?'#59c3ff':'#167165')}))}}/>
@@ -57,7 +62,7 @@ function App(){
  {o.CIO.status=='待审批'&&<form onSubmit={e=>{e.preventDefault();const qty=Number(new FormData(e.currentTarget).get('qty'));action('paper/approve',{id:o.id,qty,action:qty==o.qty?'批准':'修改'})}}>
  <input aria-label="审批股数" type="number" name="qty" defaultValue={o.qty} required/><button disabled={pending}>确认模拟交易</button>
  <button disabled={pending} className="soft" type="button" onClick={()=>action('paper/approve',{id:o.id,qty:0,action:'拒绝'})}>拒绝</button></form>}</article>)}</>:d.proposals.map((o:any)=><article key={o.t}><h3>{d.names[o.t]} · {o.sleeve}仓</h3><p>模拟买入 {o.qty} 股　{d.decisions[o.t]?.status||'待演练'}</p>{!d.decisions[o.t]&&<form onSubmit={e=>{e.preventDefault();const qty=Number(new FormData(e.currentTarget).get('qty'));action('demo/approve',{t:o.t,qty,status:qty==o.qty?'批准':'修改'})}}><input aria-label="演练数量" name="qty" type="number" defaultValue={o.qty} min="1"/><button disabled={pending}>确认演练数量</button>{['拒绝','未回复'].map(s=><button type="button" key={s} className="soft" onClick={()=>action('demo/approve',{t:o.t,qty:0,status:s})}>{s}</button>)}</form>}</article>)
- return <><Sidebar page={page} titles={titles} go={(i:number)=>{go(i);message('')}} d={d}/>
+ return <><Sidebar page={page} titles={titles} go={(i:number)=>{if(i===11)setRoute({sector:'',node:0});go(i);message('')}} d={d}/>
  <main><header><div className="hdr"><h1>{titles[page]}</h1><span className={'badge '+(demo?'simulated':'')}><i/>{demo?'合成演练':'模拟投资'}</span></div>
  <div className="actions"><select aria-label="行情来源" value={mode} onChange={e=>{chooseCompany('');change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select>
  <button className="mini" onClick={()=>theme(!dark)} title={dark?'切换浅色':'切换深色'} aria-label={dark?'切换浅色':'切换深色'}><Icon name={dark?'sun':'moon'}/></button>
@@ -69,9 +74,10 @@ function App(){
  {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
  {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
- {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile}/>}
+ {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile} map={map}/>}
+ {(page==10||page==11)&&<ChainDesk demo={demo} selection={route} map={map} news={news} lib={page==11} open={openFile}/>}
  {page==9&&<Valuation data={demo?null:values} demo={demo} target={company} open={openFile}/>}
- {page==3&&<Profiles key={mode} values={demo?null:values} value={(t:string)=>{chooseCompany(t);go(9)}} d={d} target={company} panel={demo?undefined:panel} demo={demo} inspect={(t:string)=>{pick(t);go(4)}}/>}
+ {page==3&&<Profiles key={mode} map={map} values={demo?null:values} value={(t:string)=>{chooseCompany(t);go(9)}} d={d} target={company} panel={demo?undefined:panel} demo={demo} inspect={(t:string)=>{pick(t);go(4)}}/>}
  {!data&&page===3?null:!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
  {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}
  {page==0&&<Briefing d={d} rows={rows} books={b} go={go} inspect={(t:string)=>{pick(t);go(4)}} find={(term:string,m:string)=>{f(term);scopeTo(m);go(1)}}/>}

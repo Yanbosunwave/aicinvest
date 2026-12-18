@@ -1,3 +1,4 @@
+import {Price} from './Quote'
 import React,{useEffect,useRef,useState} from 'react'
 import './valuation.css'
 
@@ -41,7 +42,7 @@ export function localValueAnswer(data:any,q:string){
   '详见「估值与盈利预测」中的三种情景与数据缺口。'].join('\n')
 }
 
-function Detail({r,open}:{r:any,open:(t:string)=>void}){
+function Detail({r,open,day}:{day:string,r:any,open:(t:string)=>void}){
  const [scenario,choose]=useState(1)
  const b=r.base,s=r.scenarios?.[scenario],mid=r.scenarios?.[1]
  const marks=[...(r.scenarios||[]).map((v:any)=>v.value),r.price].filter(v=>v!=null)
@@ -52,7 +53,7 @@ function Detail({r,open}:{r:any,open:(t:string)=>void}){
  <button className="soft" onClick={()=>open(r.t)}>公司档案 ↗</button></div>
  <p className="vrule">{r.reason}</p>
  {mid&&<>
- <div className="vrow"><h3>每股价值　<small>{r.currency}</small></h3><strong>收盘 {money(r.price)}</strong></div>
+ <div className="vrow"><h3>每股价值　<small>{r.currency}</small></h3><strong>收盘 <Price code={r.t} day={day} price={r.price} currency={r.m}>{money(r.price)}</Price></strong></div>
  <div className="vrange">{r.scenarios.map((v:any,i:number)=><button key={v.name} onClick={()=>choose(i)} aria-pressed={scenario===i}>
  <span>{v.name}</span><div><i style={{width:100*v.value/scale+'%'}}/><b style={{left:100*r.price/scale+'%'}}/></div><span>{money(v.value)}</span></button>)}</div>
  <small>竖线为股价，横条为估值。切换情景查看下方预测。空值表示持续经营模型不适用。</small>
@@ -115,8 +116,8 @@ export function Valuation({data,demo,target,open}:any){
  <div className="vrow"><small>匹配 {filtered.length} 只　·　每股按交易币种</small><button className="textlink" onClick={()=>change('')}>重置</button></div>
  <div className="vscroll" ref={list}><table><thead><tr><th>公司</th><th>收盘</th><th>基准</th><th>判断</th></tr></thead>
  <tbody>{filtered.map((x:any)=><tr key={x.t} data-value={x.t} onClick={()=>select(x.t)} aria-selected={r?.t===x.t}>
- <td><button className="textlink">{x.n}</button><small>{x.t}　{x.currency}</small></td><td>{money(x.price)}</td><td>{money(x.scenarios?.[1].value)}</td>
+ <td><button className="textlink">{x.n}</button><small>{x.t}　{x.currency}</small></td><td><Price code={x.t} day={data.end} price={x.price} currency={x.m}>{money(x.price)}</Price></td><td>{money(x.scenarios?.[1].value)}</td>
  <td>{x.decision}<small>{x.tag}</small></td></tr>)}</tbody></table></div></article>
- <div ref={detail}>{r?<Detail key={r.t} r={r} open={open}/>:<article>{status==='可考虑买入'?'本轮没有公司通过全部检查。可以查看「等待」了解还缺哪些条件。':'没有匹配结果，请重置筛选。'}</article>}</div>
+ <div ref={detail}>{r?<Detail day={data.end} key={r.t} r={r} open={open}/>:<article>{status==='可考虑买入'?'本轮没有公司通过全部检查。可以查看「等待」了解还缺哪些条件。':'没有匹配结果，请重置筛选。'}</article>}</div>
  </div></div>
 }

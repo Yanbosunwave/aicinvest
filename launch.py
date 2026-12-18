@@ -6,6 +6,11 @@ os.chdir(BASE)
 sys.path.insert(0,str(BASE/'.state/deps'))
 if __name__=='__main__':
     import uvicorn
+    if '--resources' in sys.argv:
+        from src.resources import refresh
+        news=refresh()
+        print('Research headlines:',len(news['items']))
+        sys.exit()
     if '--valuation' in sys.argv:
         from src.valuation import refresh
         refresh()
@@ -23,6 +28,11 @@ if __name__=='__main__':
         dt=now()
         times=['06:30','07:00','07:35','08:00','16:30','19:30','20:00','20:30']
         if dt.weekday()<5 and dt.strftime('%H:%M')>=times[0]:
+            try:
+                from src.resources import refresh as news
+                news(daily=True)
+            except Exception as exc:
+                print('行业资讯未更新',type(exc).__name__)
             try:
                 from src.quarter import daily
                 daily()
