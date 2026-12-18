@@ -14,7 +14,7 @@ if __name__=='__main__':
     if git(root,'status','--porcelain') or git(root,'rev-parse','--is-shallow-repository').strip()!=b'false':raise SystemExit('Check worktree or history first')
     tracked=git(root,'ls-files','-z').decode().strip('\0').split('\0')
     files=[root/x for x in tracked]+[p for p in (root/'.git').rglob('*') if p.is_file()]
-    for line in git(root,'rev-list','--objects','--all','--reflog').splitlines():
+    for line in git(root,'cat-file','--batch-all-objects','--batch-check=%(objectname)').splitlines():
         obj=line.split()[0].decode()
         content=git(root,'cat-file','-p',obj)
         # Reviewed example.org scanner fixtures only. Scan all remaining bytes,
@@ -32,7 +32,12 @@ if __name__=='__main__':
         with zipfile.ZipFile(zpath,'w',zipfile.ZIP_DEFLATED) as z:
             for p in files:
                 rel=p.relative_to(root)
-                if p.is_symlink() or rel.name in {'.env','secrets.json'} or p.suffix in {'.key','.pem','.sqlite','.lock'} or sensitive(p.read_bytes()):
+                # Loose objects and packfiles have already been scanned as
+                # decoded Git objects, including unreachable ones.
+                binary_object=rel.parts[:2]==('.git','objects') and (
+                    re.fullmatch(r'[a-f0-9]{2}/[a-f0-9]{38}', '/'.join(rel.parts[2:])) or
+                    (rel.parent.name=='pack' and rel.suffix in {'.pack','.idx','.rev'}))
+                if p.is_symlink() or rel.name in {'.env','secrets.json'} or p.suffix in {'.key','.pem','.sqlite','.lock'} or (not binary_object and sensitive(p.read_bytes())):
                     raise ValueError('Inspect '+str(rel))
                 z.write(p,'aicinvest/'+rel.as_posix())
         with zipfile.ZipFile(zpath) as z:
