@@ -1,3 +1,4 @@
+import {Operations} from './operations'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import * as ec from 'echarts'
@@ -73,6 +74,7 @@ function App(){
  {!demo&&data&&d.canResume&&reviewOpen&&data.companies.some((c:any)=>c.voices.length<5)&&<button title="20 分钟内按需补审，按模型实际调用计费" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐审议</button>}
  {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
+ {!demo&&<Operations {...{page,d,action,go,pending}}/>}
  {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
  {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile} map={map}/>}
  {(page==10||page==11)&&<ChainDesk demo={demo} selection={route} map={map} news={news} lib={page==11} open={openFile}/>}
