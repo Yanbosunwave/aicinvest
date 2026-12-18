@@ -5,6 +5,17 @@
 
 基金经理每天要判断三地科技公司中，哪些变化需要调查，哪些证据足以支持调仓。工作台用公开行情缩小研究范围，用公司原始披露检验投资假设，再让基金经理在独立演练中比较 AI 提案与自己的选择。只供研究与模拟，未接入券商。
 
+## 期末项目入口
+
+| 阅读或操作 | 文件和命令 |
+| --- | --- |
+| 先看公司、产品、带注释的团队流程图和复盘实验 | [项目说明 PDF](report/项目说明.pdf) · [HTML 原稿](report/项目说明.html) |
+| 逐项检查输入、输出、知识来源、技能、权限与恢复 | [课程验收指南](docs/notes/course.md) · [开发与核验记录](task.md) |
+| 查看基金经理收到的产品 | [研究简报](report/研究简报.pdf) · [三个月观察](report/三个月观察-20261218.pdf) |
+| 核对合成双账本 | [四种结果](output/tables/合成复盘.csv) · 安装依赖后运行 `python -m src.course_case` |
+
+解压后请进入含本文件的 aicinvest 文件夹。保留隐藏的 .git 目录，用 `git log --all --oneline` 查阅完整历史。上述 PDF、HTML、CSV 和提交历史可离线阅读。合成实验不调用付费接口。复现公开市场数据需要联网，研究报告按各自日期存档。
+
 ## 三个月观察与晨读
 
 [12 月 18 日晨读 PDF](report/三个月观察-20261218.pdf)　[带来源链接的网页](report/三个月观察-20261218.html)　[方法、样本与复算](docs/notes/quarter.md)
@@ -47,7 +58,7 @@ npm.cmd ci
 
 ## 演示路径
 
-1. 雷达搜索 NVDA 或「池外」，检查日期和覆盖缺口。公司档案中的三条历史披露可追溯。
+1. 雷达搜索 NVDA 或「池外」，检查日期和覆盖缺口。实测模式的公司档案可检索 146 家公司，三家深研对象另有审议记录。合成模式仅显示演练样本。
 2. 模拟交易页分别批准、改量、拒绝或标记未回复。固定合成输入在 T+1 开盘撮合，以同一条 32 期合成价格路径比较账户。每张演练提案只能处理一次。若需重复演示，可先设置 $env:AIC_HOME 指向新的空目录后重启。
 3. 复盘页比较两条损益曲线和逐股差额。风控页显示持仓同步下跌 20% 的损益。AI 助理可查股票，合成模式可问「组合下跌的压力」。
 4. 查看 Agent 管理中的调用估算和调度日志。实测行情只有在资料、模型、签核及风险检查通过后才生成下一开盘的模拟订单。
@@ -81,9 +92,12 @@ flowchart TD
     F --> J
     B --> J
     J --> K[独立风控审查]
-    K --> W[可查来源的研究意见]
-    S[独立合成提案] --> G[Python 风控与模拟交易]
-    C -->|批准或拒绝| G
+    K -->|缺失、否决或观望| W[保留意见与证据缺口]
+    K -->|同一证券五角色签核| D[Python 校验时效与结构]
+    D -->|仅有效提案| G[实测模拟风控与下一开盘撮合]
+    C -->|人机账户批准、缩量或拒绝| G
+    S[独立合成提案] --> T[独立合成账本与固定价格回放]
+    T --> E
     G --> A[AI 自主账本]
     G --> H[人机协作账本]
     A --> E[复盘与改进建议]
@@ -95,7 +109,7 @@ flowchart TD
 - src/market.py、feed.py、history.py、universe.py 处理行情和备用名单。相对变化为当日涨跌幅减同市场样本中位数，关注分为相对变化绝对值加最多 5 分的量比加分，量比缺失不加分。优先级仅用于排查。行业标签由种子表或名称匹配，需人工复核。
 - src/research.py 保存三份有日期的披露和 DCF 工具，src/ledger.py 执行确定性模拟风控。演练成本假设为佣金 3、滑点 5、外币兑换 3、卖出另加 5 个基点，不代表实际交易所费率。
 - src/app.py 提供本地 API。GET /api/desk 读快照，POST /api/run 刷新，POST /api/ask 只读问答，POST /api/demo/approve 仅修改演练。写请求使用同源令牌。src/main.tsx 为九页工作台。
-- 运行 python -m pytest -q 验证。可选浏览器测试需要 Edge 和 npm.cmd install --prefix .state/browser playwright-core，启动应用后运行 node tests/browser.cjs。
+- 若使用上面的虚拟环境，在 PowerShell 运行 `./.venv/Scripts/Activate.ps1` 或将后文的 python 替换为 `./.venv/Scripts/python.exe`。运行 `python -m pytest -q` 验证。可选浏览器测试需要 Edge 和 npm.cmd install --prefix .state/browser playwright-core，启动应用后运行 node tests/browser.cjs。
 - 具体实验、恢复与证据边界见 docs/notes/checks.md。报告以 humanize 进行中文金融文字校订。开发与写作使用 Codex 协助，金融假设、核验与最终决策由作者负责。
 
 ## 当前边界
