@@ -9,7 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field
 from typing import Literal
 import secrets,time,threading,re
-from . import paper,agents
+from . import paper,agents,events as ev,investment
 from .sessions import enrich
 
 app=FastAPI(docs_url=None,redoc_url=None)
@@ -33,11 +33,12 @@ def summarize(snap):
     rows=snap['rows']
     return dict(snap=snap,companies=research(snap),backtest=backtest(rows),hash=freeze(snap))
 
-def run(mode='live',slot='manual'):
+def run(mode='live',slot='manual',trigger=None):
     assert mode=='live'
     key=now().date().isoformat()+slot
     owner=secrets.token_hex(8)
     with closing(db()) as c:
+        ev.install(c)
         c.execute('BEGIN IMMEDIATE')
         if (slot not in ('manual','resume') and read(c,key)) or read(c,'lease',{}).get('until',0)>time.time():
             c.rollback()
@@ -69,11 +70,14 @@ def run(mode='live',slot='manual'):
                     from .valuation import context as estimates
                     value=estimates(datetime.fromisoformat(snap['at']))
                     if value:snap['valuation']=value
+                    investment.attach(c,snap,trigger)
                 put(c,'checkpoint',dict(key=key,rev=revision,time=time.time(),hash=freeze(snap)))
             if not snap['rows']:
                 put(c,'checkpoint',{})
                 log(c,'失败','无行情，保留上次有效结果')
                 return
+            if snap.get('trigger') and (not trigger or trigger['expires']<=now().isoformat()):
+                return dict(complete=False,note='事件已过期或缺独立授权')
             out=summarize(snap)
             out.update(slot=slot,version=revision)
             from .brief import write_brief
@@ -82,8 +86,7 @@ def run(mode='live',slot='manual'):
                 c.rollback()
                 return
             forward=read(c,'paper',paper.empty())
-            paper.advance(forward,out,now(),resume=slot=='resume')
-            put(c,'paper',forward)
+            result=investment.execute(c,forward,out,now(),slot=='resume')
             write_brief(out)
             freeze(out)
             if any(co['voices'] for co in out['companies']):
@@ -94,6 +97,10 @@ def run(mode='live',slot='manual'):
             n=sum(len(co['voices']) for co in out['companies'])
             log(c,'完成',f"{slot} · {len(snap['rows'])} 家 · 模型回复 {n}/15 · "+out['hash'][:12])
             c.commit()
+            if slot=='20:30':
+                from .bulletin import close_day
+                close_day(c,now(),True)
+            return result
         except Exception as e:
             c.rollback()
             log(c,'中断',type(e).__name__)
@@ -157,6 +164,7 @@ def refresh(background_tasks:BackgroundTasks):
 def resume(background_tasks:BackgroundTasks):
     with closing(db()) as c:
         last=read(c,'live')
+        if last and last['snap'].get('trigger'):raise HTTPException(409,'事件研究需要独立授权，请勿手动重放')
         if not last or (now()-datetime.fromisoformat(last['snap']['at'])).total_seconds()>1200:
             raise HTTPException(409,'快照已超过 20 分钟，请先刷新行情')
         if last['version']!=digest([p.read_text(encoding='utf8') for p in sorted((ROOT/'src').glob('*.py'))]):
@@ -249,4 +257,17 @@ def ask(question:Question):
         result=invoke('OPENAI','daily-briefing',evidence,'CIO 研究助理')
         if result:return dict(text=result['text']+'\n'+ref)
     return dict(text='本地检索 · '+ref+'\n'+('匹配标的' if selected else '未匹配，列出雷达前五项')+'\n'+'\n'.join(f"{r['n']}  {r['t']}   {r['ch']:+.2f}%" for r in (selected or rows)[:5]))
+@app.get('/api/operations')
+def operations(day:str='',event:str='',ticker:str=''):
+    from .organization import view
+    with closing(db()) as c:
+        ev.install(c)
+        return view(c,now(),day,event,ticker)
+
+@app.post('/api/authority/{mode}')
+def authority(mode:Literal['enabled','paused','closed']):
+    with closing(db()) as c:
+        ev.install(c)
+        return investment.switch(c,mode,now())
+
 if (ROOT/'dist').exists():app.mount('/',StaticFiles(directory=ROOT/'dist',html=True))

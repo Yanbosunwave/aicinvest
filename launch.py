@@ -6,6 +6,20 @@ os.chdir(BASE)
 sys.path.insert(0,str(BASE/'.state/deps'))
 if __name__=='__main__':
     import uvicorn
+    if '--public-only' in sys.argv:
+        if any(flag in sys.argv for flag in ('--keys','--event-research','--auto')):raise SystemExit('public only')
+        for name in ['OPENAI','DEEPSEEK','MOONSHOT']:os.environ.pop(name+'_API_KEY',None)
+    if '--paper-enable' in sys.argv:
+        from src import investment,agents,events
+        with agents.closing(agents.db()) as c:
+            events.install(c)
+            print(investment.switch(c,'enabled',agents.now())['mode'])
+        sys.exit()
+    if '--monitor-once' in sys.argv:
+        from src.monitor import work
+        work(once=True)
+        work('local',once=True)
+        sys.exit()
     if '--resources' in sys.argv:
         from src.resources import refresh
         news=refresh()
@@ -64,6 +78,12 @@ if __name__=='__main__':
         from src.app import run
         run('live',sys.argv[sys.argv.index('--run')+1])
     else:
+        if '--monitor' in sys.argv or '--event-research' in sys.argv:
+            import threading
+            from src.monitor import work
+            kinds=['public','local'] if '--monitor' in sys.argv else []
+            if '--event-research' in sys.argv:kinds.append('committee')
+            for kind in kinds:threading.Thread(target=work,args=(kind,),daemon=True).start()
         if "--auto" in sys.argv:
             import threading
             from src.schedule import clock
