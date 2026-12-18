@@ -109,6 +109,7 @@ def current_rows(rows,coverage,at):
     ids=dict(zip(PROVIDERS,FOCUS))
     accepted=[]
     for r in rows:
+        if r['t']=='301398':continue  # Company filing contradicts storage tag
         ticker=ids[r['m']]
         try:
             if fresh(ticker,r['epoch'],at):

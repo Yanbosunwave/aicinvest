@@ -105,3 +105,34 @@ def collect(at,refresh=False):
 if __name__=='__main__':
     refs=collect(now())
     print({k:r.get('status') or r.get('error') for k,r in refs.items() if k!='checks' and not r.get('sha256')})
+
+def close_checks(folder,refs,end):
+    """Secondary unadjusted close when the main provider has an empty close."""
+    from zoneinfo import ZoneInfo
+    missing={}
+    for t,(m,_,_) in universe().items():
+        if m!='US' or not refs.get(t,{}).get('sha256'):continue
+        j=read_payload(folder,refs[t])['chart']['result'][0]
+        days=[now().fromtimestamp(ts,ZoneInfo('America/New_York')).date().isoformat() for ts in j['timestamp']]
+        if end in days and j['indicators']['quote'][0]['close'][days.index(end)] is None:
+            ex=j['meta']['exchangeName']
+            if ex in ('NYQ','NMS','NGM','NCM'):missing[t]='us'+t+('.N' if ex=='NYQ' else '.OQ')
+    def alternative(item):
+        t,code=item
+        url='https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param='+code+',day,,,120,'
+        cache=folder/('end-'+code+'.json')
+        try:
+            if cache.exists():
+                ref=json.loads(cache.read_text(encoding='utf8'))
+                if any(r[0]==end for r in read_payload(folder,ref)['data'][code]['day']):return t,ref
+            time.sleep(.35)
+            resp=requests.get(url,timeout=9)
+            resp.raise_for_status()
+            if any(r[0]==end for r in resp.json()['data'][code]['day']):
+                ref=store_payload(folder,code,url,resp.content)
+                atomic(cache,ref)
+                return t,ref
+        except (KeyError,ValueError,TypeError,requests.RequestException):pass
+        return t,None
+    with ThreadPoolExecutor(2) as pool:
+        return {t:r for t,r in pool.map(alternative,missing.items()) if r}

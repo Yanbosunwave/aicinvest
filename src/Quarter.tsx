@@ -35,7 +35,7 @@ export function PanelLink({p,open}:{p:Panel,open:()=>void}){
  <span>{p.rows.filter(r=>r.ret>0).length} / {p.rows.length} 只上涨　·　{name}相对领先，基准差中位数 {top.excess.toFixed(2)} 个百分点</span>
  <b>查看行业与现金流 ›</b></button>
 }
-export function Quarter({p}:{p:Panel}){
+export function Quarter({p,openFile}:{p:Panel,openFile:(t:string)=>void}){
  const [industry,choose]=useState(''),[market,scope]=useState(''),[query,search]=useState('')
  const [sort,order]=useState<keyof Stats>('excess')
  const ranked=Object.entries(p.sectors).sort((a,b)=>b[1][sort]-a[1][sort])
@@ -64,7 +64,7 @@ export function Quarter({p}:{p:Panel}){
  <select aria-label="三个月市场" value={market} onChange={e=>scope(e.target.value)}><option value="">三地市场</option>{Object.entries(markets).map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>
  <button className="soft" onClick={()=>{choose('');search('');scope('')}}>清除筛选</button>
  <div className="scroll qtable"><table><thead><tr><th>证券</th><th>市场</th><th>行业</th><th>期末价</th>{Object.entries(columns).map(([k,v])=><th key={k}>{v}</th>)}<th>年化波动</th></tr></thead>
- <tbody>{rows.map(r=><tr key={r.t}><td>{r.t} <small>{r.n}</small></td><td>{markets[r.m]}</td><td>{r.sector}</td><td>{r.end.toFixed(3)}</td>{(Object.keys(columns) as (keyof Stats)[]).map(k=><td key={k} className={tone(r[k])}>{k==='excess'?r[k].toFixed(2):pct(r[k])}</td>)}<td>{r.vol.toFixed(1)}%</td></tr>)}</tbody></table></div>
+ <tbody>{rows.map(r=><tr key={r.t}><td><button className="textlink" onClick={()=>openFile(r.t)}>{r.t}　{r.n}</button></td><td>{markets[r.m]}</td><td>{r.sector}</td><td>{r.end.toFixed(3)}</td>{(Object.keys(columns) as (keyof Stats)[]).map(k=><td key={k} className={tone(r[k])}>{k==='excess'?r[k].toFixed(2):pct(r[k])}</td>)}<td>{r.vol.toFixed(1)}%</td></tr>)}</tbody></table></div>
  {!rows.length&&<p>没有符合条件的记录。</p>}
  <details><summary>核对记录与缺口 · {p.id.slice(0,12)}</summary><p>Yahoo Finance 日线，沪深 300 与交叉核对来自腾讯。波动率按日收益样本标准差乘以 √252。</p>{p.notes.map(n=><p key={n.join()}>{n.join('　')}</p>)}{Object.entries(p.errors).map(([k,v])=><p key={k}>{k}　{v}</p>)}</details>
  </article></div>

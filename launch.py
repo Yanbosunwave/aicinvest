@@ -6,6 +6,11 @@ os.chdir(BASE)
 sys.path.insert(0,str(BASE/'.state/deps'))
 if __name__=='__main__':
     import uvicorn
+    if '--profiles' in sys.argv:
+        from src.profiles import refresh
+        packet=refresh()
+        print('Company profiles:',len(packet['files']),'pending:',len(packet['gaps']))
+        sys.exit()
     if '--scheduled' in sys.argv:
         from src.market import now
         from src.app import run
@@ -19,7 +24,11 @@ if __name__=='__main__':
                 daily()
             except Exception as exc:
                 print('三个月数据更新未完成',type(exc).__name__)
-            run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
+            try:
+                run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
+            finally:
+                from src.profiles import daily as refresh_profiles
+                refresh_profiles()
         sys.exit()
     port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8765
     if '--run' not in sys.argv and '--check' not in sys.argv:

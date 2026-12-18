@@ -106,6 +106,11 @@ def load_view(c,mode):
         put(c,'demo',summarize(scan('demo')))
     return read(c,'demo')
 
+@app.get('/profiles.json')
+def public_profiles():
+    from .profiles import read_files
+    return JSONResponse(read_files(),headers={'Cache-Control':'no-store'})
+
 @app.get('/quarter.json')
 def quarter_view():
     from .quarter import latest

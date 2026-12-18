@@ -4,6 +4,7 @@ import * as ec from 'echarts'
 import './style.css'
 import './brief.css'
 import './terminal.css'
+import {Profiles} from './Profiles'
 import {Quarter,PanelLink,usePanel} from './Quarter'
 import {Sidebar,Icon} from './Terminal'
 import {Briefing,Hearing,current,reviewStatus} from './Briefing'
@@ -23,6 +24,8 @@ function App(){
   localStorage.setItem('aic-style',dark?'night':'day')
  },[dark])
  const panel=usePanel()
+ const [company,chooseCompany]=useState('')
+ function openFile(t:string){chooseCompany(t);go(3)}
  const [ticker,pick]=useState('')
  const [page,go]=useState(0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
  const activeMode=useRef(mode)
@@ -39,7 +42,7 @@ function App(){
  const age=Date.now()-Date.parse(data?.snap.at)
  const reviewOpen=age>=0&&age<=1200000
  const list=rows.filter((r:any)=>(!scope||scope==r.m)&&[r.t,r.n,r.s,r.pool].join(' ').toLowerCase().includes(filter.toLowerCase()))
- const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><b>{r.n}</b><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td>{r.p}</td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
+ const table=(rs:any[])=><div className="scroll"><table><thead><tr>{['证券','市场','产业','价格 · 原币','涨跌幅','相对中位数','层级','行情日期'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{rs.map(r=><tr key={r.m+r.t}><td><button className="textlink" onClick={()=>openFile(r.t)}>{r.n}</button><small>{r.t}</small></td><td>{market[r.m]}</td><td>{r.s}</td><td>{r.p}</td><td className={color(r.ch)}>{r.ch}%</td><td>{r.relative} pp</td><td>{r.pool}</td><td>{r.epoch?new Date(r.epoch*1000).toLocaleDateString('zh-CN',{timeZone:r.m=='US'?'America/New_York':'Asia/Shanghai'}):r.src}</td></tr>)}</tbody></table>{!rs.length&&<p>无匹配记录</p>}</div>
  const bars=d.sectors.map((s:string)=>{const group=rows.filter((r:any)=>r.s==s);return group.length?+(group.reduce((a:number,x:any)=>a+x.ch,0)/group.length).toFixed(2):null})
  const sectorChart=<Chart options={{grid:{left:98,right:38,top:5,bottom:26},tooltip:{trigger:'axis'},yAxis:{type:'category',data:d.sectors,inverse:true,axisTick:{show:false}},xAxis:{type:'value',axisLabel:{formatter:'{value}%'}},series:[{type:'bar',barWidth:14,data:bars.map((v:any)=>({value:v,itemStyle:{color:v>0?(dark?'#ff807a':'#b34e38'):(dark?'#42dfbc':'#107968')}}))}]}}/>
  const perf=<Chart options={{tooltip:{trigger:'axis'},legend:{data:['AI','CIO']},grid:{left:62,right:24,top:40,bottom:30},xAxis:{type:'category',data:b.AI.curve.map((_:any,i:number)=>'T+'+(i+1))},yAxis:{type:'value',scale:true},series:['AI','CIO'].map((n,i)=>({name:n,type:'line',showSymbol:false,data:b[n].curve.map((v:number)=>+(v-10000000).toFixed(2)),color:i?(dark?'#ffba62':'#ba7025'):(dark?'#59c3ff':'#167165')}))}}/>
@@ -52,10 +55,9 @@ function App(){
  {o.CIO.status=='待审批'&&<form onSubmit={e=>{e.preventDefault();const qty=Number(new FormData(e.currentTarget).get('qty'));action('paper/approve',{id:o.id,qty,action:qty==o.qty?'批准':'修改'})}}>
  <input aria-label="审批股数" type="number" name="qty" defaultValue={o.qty} required/><button disabled={pending}>确认模拟交易</button>
  <button disabled={pending} className="soft" type="button" onClick={()=>action('paper/approve',{id:o.id,qty:0,action:'拒绝'})}>拒绝</button></form>}</article>)}</>:d.proposals.map((o:any)=><article key={o.t}><h3>{d.names[o.t]} · {o.sleeve}仓</h3><p>模拟买入 {o.qty} 股　{d.decisions[o.t]?.status||'待演练'}</p>{!d.decisions[o.t]&&<form onSubmit={e=>{e.preventDefault();const qty=Number(new FormData(e.currentTarget).get('qty'));action('demo/approve',{t:o.t,qty,status:qty==o.qty?'批准':'修改'})}}><input aria-label="演练数量" name="qty" type="number" defaultValue={o.qty} min="1"/><button disabled={pending}>确认演练数量</button>{['拒绝','未回复'].map(s=><button type="button" key={s} className="soft" onClick={()=>action('demo/approve',{t:o.t,qty:0,status:s})}>{s}</button>)}</form>}</article>)
- const details=data?.companies.map((c:any)=><article key={c.t}><small>{c.t} · {c.decision}</small><h3>{d.names[c.t]}　{c.question}</h3>{c.filing&&<><p><a href={c.filing.url} target="_blank" rel="noreferrer">{c.filing.period} · 数据来源</a>　{c.filing.facts} {c.filing.calculation}</p><p>研究假设　{c.filing.bull}</p><p>反方观点　{c.filing.bear}</p></>}<p>{c.check} {c.stop}</p>{c.voices.length?c.voices.map((v:any)=><details key={v.role}><summary>{v.role} · {v.model}</summary><p>{v.text}</p></details>):<small>尚无完整模型审议记录</small>}</article>)
  return <><Sidebar page={page} titles={titles} go={(i:number)=>{go(i);message('')}} d={d}/>
  <main><header><div className="hdr"><h1>{titles[page]}</h1><span className={'badge '+(demo?'simulated':'')}><i/>{demo?'合成演练':'模拟投资'}</span></div>
- <div className="actions"><select aria-label="行情来源" value={mode} onChange={e=>{change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select>
+ <div className="actions"><select aria-label="行情来源" value={mode} onChange={e=>{chooseCompany('');change(e.target.value);set(null);say('');message('')}}><option value="live">实测行情</option><option value="demo">合成行情</option></select>
  <button className="mini" onClick={()=>theme(!dark)} title={dark?'切换浅色':'切换深色'} aria-label={dark?'切换浅色':'切换深色'}><Icon name={dark?'sun':'moon'}/></button>
  <button className="mini print" onClick={()=>window.print()} aria-label="打印" title="打印"><Icon name="print"/></button>
  <button className="ask" onClick={()=>toggle(!show)}><Icon name="bot"/>问投资助理</button></div></header>
@@ -65,16 +67,15 @@ function App(){
  {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
  {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
- {!demo&&panel&&page==2&&<Quarter p={panel}/>}
- {!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
+ {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile}/>}
+ {page==3&&<Profiles key={mode} d={d} target={company} panel={demo?undefined:panel} demo={demo} inspect={(t:string)=>{pick(t);go(4)}}/>}
+ {!data&&page===3?null:!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
  {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}
  {page==0&&<Briefing d={d} rows={rows} books={b} go={go} inspect={(t:string)=>{pick(t);go(4)}} find={(term:string,m:string)=>{f(term);scopeTo(m);go(1)}}/>}
  {page==4&&<Hearing d={d} ticker={ticker} pick={pick} rows={rows} go={go}/>}
  {page==1&&<article><input placeholder="搜索名称、代码、产业、池外" value={filter} onChange={e=>f(e.target.value)}/><select value={scope} onChange={e=>scopeTo(e.target.value)}><option value="">全部市场</option>{Object.keys(market).map(m=><option value={m} key={m}>{market[m]}</option>)}</select><button className="soft" onClick={()=>{f('');scopeTo('')}}>清除筛选</button><small>{list.length} 项 · 名称匹配待复核，日期按交易所当地时间显示</small>{table(list.slice(0,500))}{list.length>500&&<p>显示前 500 项，请筛选。</p>}</article>}
  {page==2&&<><article><h3>本轮行情 · 行业平均涨跌幅</h3>{sectorChart}</article><h3>共同风险传导 · 待验证假设</h3>{Object.entries(d.topics).map(([a,ts]:any)=><article key={a}><b>{a}</b><p>{ts.map((t:string)=>d.names[t]).join('　')}</p></article>)}</>}
- {(page==3||page==4)&&<>{page==3&&details}
- {page==4&&d.previous&&d.previous.hash!=data.hash&&<article><h3>最近模型记录 · {d.previous.at}</h3><small>旧快照 {d.previous.hash.slice(0,12)}，不作为本轮签核。</small>{d.previous.companies.map((c:any)=><details key={c.t}><summary>{c.t} · {c.voices.length} 份回复</summary>{c.voices.map((v:any)=><p key={v.role}>{v.role}　{v.text}</p>)}</details>)}</article>}{page==3&&<article><h3>历史价格回放 · 原币毛涨跌幅</h3><p>首个观察日后的开盘至末条行情，不含成本、公司行动与汇兑。</p>{data.backtest.map((v:any)=><p key={v.t}><a href={v.url} target="_blank" rel="noreferrer">{v.t}</a>　{v.start} 至 {v.end}　{v.entry.toFixed(2)} → {v.close}　{v.pct}%</p>)}</article>}</>}
- {page>=5&&page<=7&&<>{sim}{equity}</>}
+ {page==4&&d.previous&&d.previous.hash!=data.hash&&<article><h3>最近模型记录 · {d.previous.at}</h3><small>旧快照 {d.previous.hash.slice(0,12)}，不作为本轮签核。</small>{d.previous.companies.map((c:any)=><details key={c.t}><summary>{c.t} · {c.voices.length} 份回复</summary>{c.voices.map((v:any)=><p key={v.role}>{v.role}　{v.text}</p>)}</details>)}</article>} {page>=5&&page<=7&&<>{sim}{equity}</>}
  {page==5&&<article><h3>压力测试 · 所有持仓同步下跌 20%</h3>{['AI','CIO'].map(k=><p key={k}>{k} 估算损益　¥ {money(b[k].stress)}</p>)}<p>单股 15%　行业 35%　最低现金 10%　回撤 12% 预警、20% 强制复核</p></article>}
  {page==6&&<>{proposals}<article><h3>模拟成交流水</h3>{['AI','CIO'].map(k=>b[k].fills.map((x:any)=><p key={k+x.id}>{k}　{x.t}　{x.time}　{x.qty} 股 × {x.price}　汇率 {x.fx}　成本 ¥{x.cost}</p>))}</article></>}
  {page==7&&<article><h3>双账户累计损益 · 人民币</h3>{perf}<p>人机账户减 AI 账户　¥ {money(b.CIO.nav-b.AI.nav)}。差额含仓位和成本变化，不能据此推断管理能力。</p>{forward?<><p>未回复失效 {forward.orders.filter((o:any)=>o.CIO.status=='未回复失效').length} 次 · 主动拒绝 {forward.orders.filter((o:any)=>o.CIO.status=='拒绝').length} 次</p>{forward.orders.map((o:any)=><p key={o.id}>{o.t}　{o.created.slice(0,10)}　AI {o.AI.status}　CIO {o.CIO.action||o.CIO.status}</p>)}</>:d.proposals.map((o:any)=><p key={o.t}>{o.t}　{d.decisions[o.t]?.status||'尚未处理'}　净损益差 ¥ {money((b.CIO.positions[o.t]?.pnl||0)-b.AI.positions[o.t].pnl)}</p>)}</article>}

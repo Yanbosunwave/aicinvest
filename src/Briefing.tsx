@@ -18,7 +18,7 @@ function day(r:any){
 export function current(snapshot:any){
  const dates=new Map<string,string>()
  for(const r of snapshot.rows)if(day(r)>(dates.get(r.m)||''))dates.set(r.m,day(r))
- const fresh=snapshot.rows.filter((r:any)=>snapshot.mode=='demo'||(day(r)&&day(r)==dates.get(r.m)))
+ const fresh=snapshot.rows.filter((r:any)=>snapshot.mode=='demo'||(r.t!=='301398'&&day(r)&&day(r)==dates.get(r.m)))
  const bases=Object.fromEntries(Object.keys(markets).map(m=>[m,median(fresh.filter((r:any)=>r.m==m).map((r:any)=>r.ch))]))
  return fresh.map((r:any)=>({...r,relative:+(r.ch-bases[r.m]).toFixed(2)}))
    .sort((a:any,b:any)=>Math.abs(b.relative)+Math.min(b.vol||0,5)-Math.abs(a.relative)-Math.min(a.vol||0,5))

@@ -76,6 +76,25 @@ def aggregate(items):
     return dict(count=len(items),up=sum(r['ret']>0 for r in items),
         **{key:median(r[key] for r in items) for key in ('ret','recent','dd','excess')})
 
+def fill_last(series,folder,refs,t,days,notes,at):
+    ref=refs.get('closing',{}).get(t)
+    last,prev=days[-1],days[-2]
+    if not ref or last in series or prev not in series:return
+    if ref['key'] not in ('us'+t+'.OQ','us'+t+'.N'):return
+    received=datetime.fromisoformat(ref['retrieved'])
+    if not calendar('US').session_close(last)<=received<=at:return
+    quotes={v[0]:v for v in read_payload(folder,ref)['data'][ref['key']]['day']}
+    if last not in quotes or prev not in quotes or abs(float(quotes[prev][2])-series[prev][3])>.001:return
+    primary=read_payload(folder,refs[t])['chart']['result'][0]
+    idx=next((i for i,ts in enumerate(primary['timestamp']) if datetime.fromtimestamp(ts,calendar('US').tz).date().isoformat()==last),None)
+    if idx is None:return
+    q=primary['indicators']['quote'][0]
+    close=float(quotes[last][2])
+    o,h,l=(q[k][idx] for k in ('open','high','low'))
+    if q['close'][idx] is not None or not 0<l<=min(o,close)<=max(o,close)<=h:return
+    series[last]=(o,h,l,close,None,q['volume'][idx])
+    notes.append([t,last,'主源缺收盘，前收和区间核对后取腾讯收盘，调整价留空'])
+
 def build(at,refs,folder):
     start,end=window(at)
     pool=universe()
@@ -88,6 +107,7 @@ def build(at,refs,folder):
             if ref.get('error'):raise ValueError(ref['error'])
             checks[t]=confirmations(folder,refs.get('checks',{}).get(t),t)
             series=as_bars(folder,ref,t,m,at,checks[t],notes)
+            if m=='US':fill_last(series,folder,refs,t,dates[m],notes,at)
             missing=[day for day in dates[m] if day not in series]
             if missing:raise ValueError(f'缺 {len(missing)} 日，首缺 {missing[0]}')
             bars[t]=[series[day] for day in dates[m]]
@@ -101,6 +121,9 @@ def build(at,refs,folder):
         s=stats(prices)
         if t in MARKETS:
             benchmarks[t]=dict(name=MARKETS[t][1],days=len(prices),start=prices[0],end=prices[-1],ret=s['ret'],recent=s['recent'])
+            continue
+        if t=='301398' and end>'2026-12-16':
+            errors[t]='原分类待核，保留历史档案'
             continue
         m,n,sector=pool[t]
         if n==t:
@@ -121,7 +144,7 @@ def build(at,refs,folder):
         v=[r[5] for r in bars[t][-21:]]
         ratio=v[-1]/median(v[:-1]) if all(a and a>0 for a in v) else None
         rows.append(dict(t=t,n=n,m=m,sector=sector,start=prices[0],end=prices[-1],**s,
-             adjusted=100*(bars[t][-1][4]/bars[t][0][4]-1),volumeRatio=ratio,
+             adjusted=100*(bars[t][-1][4]/bars[t][0][4]-1) if bars[t][-1][4] else None,volumeRatio=ratio,
              excess=s['ret']-benchmarks[m]['ret'],track='深研' if t in FOCUS else '基础池' if t in META else '扩展池'))
     if not rows:raise ValueError('缺有效价格')
     sectors={s:aggregate(group) for s in SECTORS if (group:=[r for r in rows if r['sector']==s])}
@@ -166,6 +189,8 @@ def publish(at=None,refresh=False):
     at=at or now()
     folder=directory(at)
     refs=collect(at,refresh)
+    from .quarter_feed import close_checks
+    refs['closing']=close_checks(folder,refs,window(at)[1])
     panel,bars,days=build(now(),refs,folder)
     panel['id']=digest(panel)
     target=folder/panel['id'][:16]
@@ -198,7 +223,7 @@ def verify(folder):
     for line in stored:
         t=line['ticker']
         v=expected.pop((t,line['session']))
-        if any(float(line[k])!=price for k,price in zip(('open','high','low','close','adjusted_close'),v[:5],strict=True)):
+        if any((float(line[k]) if line[k] else None)!=price for k,price in zip(('open','high','low','close','adjusted_close'),v[:5],strict=True)):
             raise ValueError('日线导出价格不匹配')
         if line['source_id']!=refs[t]['sha256']:raise ValueError('日线来源不匹配')
     if expected:raise ValueError('导出遗漏日线')

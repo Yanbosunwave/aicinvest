@@ -1,0 +1,41 @@
+.files{display:grid;grid-template-columns:clamp(288px,28%,350px) minmax(0,1fr);align-items:start;gap:16px}
+.files article{margin:0 0 14px;min-width:0}
+.directory{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px;padding:16px}
+.files h2,.files h3,.files button,.files input,.files select{margin:0}
+.files h2{font-size:23px;margin-top:5px;overflow-wrap:anywhere}
+.filehead,.filefoot,.filechart>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.directory input,.directory select{width:100%;min-width:0}
+.filefilters,.filetiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.filetiers{grid-template-columns:repeat(4,1fr);gap:3px}
+.filetiers button,.filelist button{color:var(--muted);background:transparent;border:1px solid transparent;font-size:13px;padding:6px 2px}
+.filetiers button[aria-pressed=true],.filelist button[aria-current=true]{color:var(--accent);border-color:var(--edge);background:var(--hover)}
+.filelist button[aria-current=true]{box-shadow:inset 3px 0 var(--accent)}
+.filelist{max-height:clamp(310px,calc(100dvh - 420px),720px);overflow:auto;scrollbar-width:thin}
+.filelist button{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;padding:9px 10px;gap:6px}
+.filelist b{font-size:14px;color:var(--fg);overflow-wrap:anywhere}
+.filelist button span:last-child{text-align:right;font:600 14px var(--mono)}
+.filelist small,.fileprice small,.filefigs small{display:block;margin:3px 0 0;font:12px/1.5 'Microsoft YaHei',sans-serif}
+.filelist button:hover,.filetiers button:hover{background:var(--hover)}
+button.textlink{color:var(--accent);background:none;padding:2px 0;font-weight:600;text-align:left;margin:0}
+button.textlink:hover{text-decoration:underline}
+.filedetail{min-width:0;scroll-margin-top:15px}
+.fileprice{text-align:right}
+.fileprice b{font:600 22px var(--mono)}
+.fileprice b small{display:inline}
+.filequestion{padding:12px 15px;background:var(--panel);border-left:3px solid var(--accent);font-size:14px}
+.filequestion b{color:var(--accent)}
+.filefigs{margin:16px 0;display:flex;gap:8px;flex-wrap:wrap}
+.filefigs>div{flex:1;min-width:95px}
+.filefigs b{font:600 20px/1.6 var(--mono)}
+.filechart{margin:10px 0;padding:10px 13px;background:var(--sheet);border-radius:8px}
+.filechart svg{display:block;width:100%;height:114px;margin:6px 0}
+.filechart i{display:inline-block;width:14px;height:2px;vertical-align:middle;background:var(--accent);padding:0}
+.filechart i+i{background:var(--muted)}
+.filefoot{justify-content:flex-start;gap:6px 16px;font-size:13px;margin-top:8px}
+.filefinance .scroll{margin-bottom:10px}
+.filefinance td,.filefinance th{padding:9px 10px;font-size:13px}
+@media(max-width:850px){
+.files{display:block}.directory{position:static}.filelist{max-height:222px}.filelist button{padding:6px 9px}
+.fileprice{text-align:left}.filefigs>div{min-width:42%}.filefigs b{font-size:18px}
+}
+@media print{.directory{display:none}.files{display:block}.filefinance .scroll{overflow:visible}.filefinance td,.filefinance th{font-size:10px;padding:4px}}
