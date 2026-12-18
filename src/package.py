@@ -9,7 +9,7 @@ if target.exists():
 def git(where,*args):
     return subprocess.check_output(['git','-c','safe.directory='+where.as_posix(),'-C',str(where),*args])
 def sensitive(data):
-    return re.search(rb'(?:sk-[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|https?://[^/\s]+:[^/\s]+@|[A-Za-z_]+_API_KEY\s*=\s*["\x27]?[a-zA-Z0-9_-]{15,})',data)
+    return re.search(rb'(?:(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}|-----BEGIN (?:RSA |EC )?PRIVATE KEY-----|https?://[^/\s]+:[^/\s]+@|[A-Za-z_]+_API_KEY\s*=\s*["\x27]?[a-zA-Z0-9_-]{15,})',data)
 if __name__=='__main__':
     if git(root,'status','--porcelain') or git(root,'rev-parse','--is-shallow-repository').strip()!=b'false':raise SystemExit('Check worktree or history first')
     tracked=git(root,'ls-files','-z').decode().strip('\0').split('\0')
