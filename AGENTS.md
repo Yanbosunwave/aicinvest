@@ -56,3 +56,10 @@
   unless the task requires it and the user has authorized the change.
 - Do not claim completion while known failures or unperformed checks remain
   undisclosed. Report the limitation and the next action needed.
+
+## Continuous operation
+
+- Preserve the existing public task, state database, cost reservations and frozen evidence. Test controller changes against an isolated database and mocked transports.
+- Keep public monitoring independent of model authorization. Never infer permission for event billing from --auto or the simulation switch.
+- Check the authority epoch both at proposal and fill. Never migrate a legacy AI order into an authorized state or treat a CIO decision as an AI instruction.
+- Report offline tests, historical holdouts, public connectivity and paid integration separately. Confirm a full, non-shallow Git history in the offline course archive.
