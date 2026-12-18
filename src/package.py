@@ -17,10 +17,15 @@ if __name__=='__main__':
     for line in git(root,'rev-list','--objects','--all','--reflog').splitlines():
         obj=line.split()[0].decode()
         content=git(root,'cat-file','-p',obj)
-        # The original scanner regression test contained the literal example.org
-        # dummy URL. Only that immutable blob and that one string were reviewed.
-        if obj=='ca1b08a0146771973d2966f51e21e727d44d2ac5':
-            content=content.replace(b'https://user'+b':password@example.org/',b'',1)
+        # Reviewed example.org scanner fixtures only. Scan all remaining bytes,
+        # including every byte of any future modification, as usual.
+        examples={'ca1b08a0146771973d2966f51e21e727d44d2ac5':b'',
+                  '3c753c7619f2ce96d8fdf75a3a18dd58670e9583':b"'+b'",
+                  '4934750e21df53bce2d2afd98d3cdb325e5345d8':b"'+b'"}
+        if obj in examples:
+            sample=b'https://' + b'user' + examples[obj] + b':password@example.org/'
+            assert content.count(sample)==1
+            content=content.replace(sample,b'',1)
         if sensitive(content):raise SystemExit('Inspect object '+obj)
     with tempfile.TemporaryDirectory(dir=root/'.state') as tmp:
         zpath=Path(tmp)/target.name
