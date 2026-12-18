@@ -243,6 +243,12 @@ def analyse(seed, quote, data, profile, rates, cutoff, end):
     b.update(factor=bs['factor'],filing=bs.get('filing',False),cashOnly='CashCashEquivalentsAndShortTermInvestments' not in bs,cash=cash,debt=debt,nci=nci,preferred=pref,shares=shares,
              bridge=cash-debt-nci-(pref or 0),fx=fx,adr=adr,perShare=fx*adr/shares,
              wacc=wacc,roic=.12,turnover=turnover)
+    # Same-currency ordinary-share basis. No imputation of missing EBITDA or book value.
+    capitalization=row['price']/b['perShare']
+    row['multiples']={key:round(n/d,3) if d and d>0 else None for key,n,d in [
+        ('PE',capitalization,b['profit']),('PS',capitalization,b['sales']),
+        ('PB',capitalization,bs.get('StockholdersEquity')),
+        ('EV/EBITDA',capitalization-b['bridge'],x.get('EBITDA'))]}
     row['scenarios']=[forecast(b,s) for s in SCENARIOS]
     stress = forecast(b,('历史利润率',0,b['opHist']-b['target'],0,.025))
     row['cycle']=stress['value']
@@ -380,7 +386,7 @@ def context(at):
     if p['prices']!=(panel() or {}).get('id') or not 0<days(str(at.date()),p['end'])<=5:
         return {}
     return {r['t']:dict(asOf=p['end'],snapshot=p['id'],period=r.get('period'),price=r.get('price'),
-            currency=r.get('currency'),forecastUnit=r.get('unit'),forward12=(r.get('earnings') or [None])[0],
+            currency=r.get('currency'),multiples=r.get('multiples'),forecastUnit=r.get('unit'),forward12=(r.get('earnings') or [None])[0],
             values=[x['value'] for x in r.get('scenarios',[])],decision=r['decision'],reason=r['reason'],
             model='研究假设：五年 FCFF，谨慎、基准、乐观。不得用作签核或交易授权。')
             for r in p['rows'] if r['t'] in FOCUS}

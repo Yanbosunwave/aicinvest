@@ -101,7 +101,7 @@ def thesis(c,t,at,event,pack,q,files):
         support=dict(factors=factors,period=facts.get('end'),source=files.get(t,{}).get('source')),
         against=r.get('reason','缺估值依据'),invalidate='若现金流转负或订单未转化为收入，暂停加仓并复核',
         next='新财报、异常价格或产业政策发布',wacc=b.get('wacc'),period=r.get('period'),
-        forecast=forecast,unit=r.get('unit'),error=error,values=[x['value'] for x in r.get('scenarios',[])])
+        forecast=forecast,unit=r.get('unit'),error=error,multiples=r.get('multiples'),values=[x['value'] for x in r.get('scenarios',[])])
     c.execute('insert or ignore into thesis values(?,?,?,?,?)',(t,digest([data,event]),at.isoformat(),event,ev.encode(data)))
     return data
 
@@ -124,9 +124,9 @@ def analyze(c,row,at,cache):
             reports[t]=filings.latest(t)
         # Avoid repeated universe refreshes when the same feed replays many filings.
         if ev.read(c,'financial_due',0)<=at.timestamp():
-            ev.put(c,'financial_due',at.timestamp()+3600)
             profiles.refresh()
             valuation.refresh()
+            ev.put(c,'financial_due',at.timestamp()+3600)
             cache.clear()
     if not cache:cache.extend(datasets())
     c.execute('BEGIN IMMEDIATE')
@@ -165,11 +165,18 @@ def committee(c):
     from .agents import HOST,configured
     from .app import run
     if not all(configured(k) for k in HOST):return
+    if ev.read(c,'lease',{}).get('until',0)>now().timestamp():return
     row=ev.claim(c,'committee',now())
     if not row:return
     trigger=dict(id=row['id'],level=row['level'],kind=row['kind'],expires=row['expires'],**row['impact'])
     # Raw external prose is never inserted into model instructions.
     trigger['reason']=row['reason']
+    trigger['facts']=[]
+    for src in c.execute('select raw,verification from evidence where event=? limit 4',[row['id']]):
+        item=json.loads(src['raw'])
+        trigger['facts'].append({k:item.get(k) for k in ('source','verification','change','price','session','stamp','url','document')})
+    trigger['verified']=row['kind']=='risk' or (row['kind']=='price' and any(
+        r.get('change') is not None for r in trigger['facts']))
     trigger['published']=c.execute('select published from evidence where event=? order by received limit 1',[row['id']]).fetchone()[0]
     try:
         result=run('live','event-'+row['id'],trigger)

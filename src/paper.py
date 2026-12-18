@@ -124,7 +124,14 @@ def gate(snap,c,vote,at,qty,book):
     if not 0<=(at.date()-datetime.fromisoformat(c['filing']['published']).date()).days<=180:
         raise ValueError('披露日期不可用')
     if not c['filing'].get('current') or not c['filing'].get('url'):raise ValueError('缺本轮核验财报')
-    if trigger and trigger['kind']=='filing' and c['filing']['published']<trigger['published'][:10]:
+    if trigger and trigger['kind']!='filing' and not trigger.get('verified'):
+        raise ValueError('外部信息原文待核，暂缓执行')
+    if trigger and trigger['kind']=='price':
+        observed=next((r for r in snap['rows'] if r['t']==t),{})
+        if not any(x.get('session')==observed.get('session') and x.get('price') and
+                   abs(observed['p']/x['price']-1)<.02 for x in trigger.get('facts',[])):
+            raise ValueError('异动尚未由独立行情确认')
+    if trigger and trigger['kind']=='filing' and (t not in trigger['direct'] or c['filing']['published']<trigger['published'][:10]):
         raise ValueError('新披露尚未核验')
 
 

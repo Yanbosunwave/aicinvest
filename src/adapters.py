@@ -32,7 +32,7 @@ def code(t,m):
 
 
 def quotes(m,at):
-    symbols={code(t,m):t for t,r in CAT.items() if r['m']==m}
+    symbols={code(t,m):t for t,r in CAT.items() if r['m']==m and t!='301398'}
     symbols[INDEX[m]]=INDEX[m]
     out=[]
     url='https://qt.gtimg.cn/q='+','.join(symbols)
@@ -91,7 +91,7 @@ def alerts(c,rows,held):
 def fetch(name,at):
     if name in INDEX:return quotes(name,at)
     if name in resources.SOURCES:
-        rows,status=resources.fetch(name,at)
+        rows,status=resources.fetch(name,at,include_unmatched=True)
         if not status['ok']:raise ValueError(status['error'])
         return [dict(r,kind=FEEDS[name]) for r in rows]
     rows=[]
@@ -108,9 +108,9 @@ def fetch(name,at):
         for item in get(BIS).json()['results']:
             title=item['title']
             tags=SECTORS[:3] if re.search(r'export|semiconductor|computing|entity list',title,re.I) else []
-            add(title,item['html_url'],datetime.fromisoformat(item['publication_date']).replace(tzinfo=NY,hour=23,minute=59),sectors=tags)
+            add(title,item['html_url'],datetime.fromisoformat(item['publication_date']).replace(tzinfo=NY,hour=23,minute=59),sectors=tags,document=item.get('document_number'),abstract=(item.get('abstract') or '')[:2000])
     elif name=='东方财富':
-        url=CN+','.join(t for t,r in CAT.items() if r['m']=='A')
+        url=CN+','.join(t for t,r in CAT.items() if r['m']=='A' and t!='301398')
         for item in get(url).json()['data']['list']:
             symbols=[r['stock_code'] for r in item['codes'] if r['stock_code'] in CAT]
             if not symbols:continue
@@ -127,5 +127,5 @@ def fetch(name,at):
         for form,dt,access,file,period in zip(*(doc[k] for k in ('form','acceptanceDateTime','accessionNumber','primaryDocument','reportDate'))):
             if form.startswith(('10-Q','10-K','8-K')):
                 add('NVIDIA '+form+' '+period,'https://www.sec.gov/Archives/edgar/data/1045810/'+access.replace('-','')+'/'+file,
-                    datetime.fromisoformat(dt.replace('Z','+00:00')),['NVDA'],period=period or dt[:10])
+                    datetime.fromisoformat(dt.replace('Z','+00:00')),['NVDA'],period=period or dt[:10],key=access)
     return rows

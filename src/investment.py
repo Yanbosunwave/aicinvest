@@ -49,6 +49,9 @@ def execute(c,forward,out,at,resume):
     ctrl=ev.read(c,'authority',OFF)
     risk=workflow.metrics(c,at)['books']['AI']
     ctrl=dict(ctrl,blocked=any(i!='回撤预警' for i in risk['issues']))
+    trigger=snap.get('trigger')
+    if trigger and not c.execute('select 1 from inbox where id=? and expires>?',(trigger['id'],at.isoformat())).fetchone():
+        raise ValueError('事件已过期或更新')
     before={k:len(b['fills']) for k,b in forward['books'].items()}
     paper.advance(forward,out,at,resume=resume,control=ctrl)
     ev.put(c,'paper',forward)

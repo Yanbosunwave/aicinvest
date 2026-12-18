@@ -103,6 +103,7 @@ def ingest(c,d,at):
     period=d.get('period',str(dt.astimezone(TZ).date()))
     clean=re.sub(r'[^\w]|_|更正|修订|更新|correction|update','',title.casefold())
     if kind=='filing' and tickers and 'period' in d:clean='report'
+    if kind in ('filing','announcement') and clean!='report':clean+='|'+','.join(sorted(tickers))
     family=digest([period,d.get('key',clean),kind if kind not in ('news','overseas') else 'news'])
     if clean=='report':family=digest([period,clean,sorted(tickers)])
     revision=d.get('revision') or (title if re.search('更正|修订|correction|revised|/A$',title,re.I) else '')
@@ -119,6 +120,8 @@ def ingest(c,d,at):
     expires=(dt.astimezone(TZ)+ttl).isoformat()
     version=c.execute('select count(*) from inbox where family=?',[family]).fetchone()[0]+1
     c.execute('insert into inbox values(?,?,?,?,?,?,?,?,?,?)',(eid,family,version,stamp,expires,kind,title,level,reason,encode(impact)))
+    if version>1:
+        c.execute('update inbox set expires=min(expires,?) where family=? and version<?',(stamp,family,version))
     if level>=2:
         c.execute("insert into jobs values(?,?,'Waiting',0,?,?,?)",(eid,'local',stamp,stamp,'{}'))
     return eid

@@ -35,7 +35,7 @@ KEYWORDS = {
 }
 
 
-def parse(raw, source, at):
+def parse(raw, source, at, include_unmatched=False):
     kind, address = SOURCES[source]
     if len(raw)>3_000_000 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():
         raise ValueError('invalid feed')
@@ -55,19 +55,19 @@ def parse(raw, source, at):
             if not dt.tzinfo or not timedelta()<=at-dt<=timedelta(days=90):continue
         except (ValueError,TypeError,AttributeError,OverflowError):continue
         sectors=[s for s,p in KEYWORDS.items() if re.search(r'\b(?:'+p+r')\b', title, re.I)]
-        if not sectors:continue
+        if not sectors and not include_unmatched:continue
         found.append(dict(date=str(dt.date()),source=source,kind=kind,title=title,sectors=sectors,
                           url=urlunsplit(('https',url.netloc,url.path,'','')),stamp=dt.isoformat()))
     return found
 
 
-def fetch(source,at):
+def fetch(source,at,include_unmatched=False):
     try:
         with requests.get(SOURCES[source][1],headers={'User-Agent':'AICInvest/1.0 research RSS'},
                           timeout=(4,10),stream=True,allow_redirects=False) as r:
             if r.status_code!=200:raise ValueError('status')
             raw=r.raw.read(3000001,decode_content=True)
-        return parse(raw,source,at),dict(ok=True,sha256=hashlib.sha256(raw).hexdigest())
+        return parse(raw,source,at,include_unmatched),dict(ok=True,sha256=hashlib.sha256(raw).hexdigest())
     except Exception as exc:
         return [],dict(ok=False,error=type(exc).__name__)
 

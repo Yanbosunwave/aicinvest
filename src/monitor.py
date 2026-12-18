@@ -104,6 +104,8 @@ def cycle(c):
         if any(data):
             c.execute('BEGIN IMMEDIATE')
             for t in ev.CAT:workflow.thesis(c,t,at,'',*data)
+            from .validation import panel
+            ev.put(c,'replay',panel())
             ev.put(c,'indexed',str(at.date()))
             c.commit()
 

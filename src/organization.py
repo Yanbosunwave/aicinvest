@@ -90,7 +90,7 @@ def view(c,at,day='',event='',ticker=''):
         jobs=[dict(r) for r in c.execute("""select event,stage,status,updated,title,attempts from jobs join inbox on id=event
             order by (status='Running') desc,(status='Waiting') desc,updated desc limit 40""")],
         alerts=[r['title'] for r in rows if r['level']==4 and r['expires']>at.isoformat()],
-        firms=list(ev.CAT),departments=departments(c,at,state),reviews=history,calls=recent,ideas=ideas,
+        validation=ev.read(c,'replay',{}),firms=list(ev.CAT),departments=departments(c,at,state),reviews=history,calls=recent,ideas=ideas,
         errors=[dict(r) for r in c.execute("""select t,stamp,json_extract(data,'$.error') error from thesis
           where json_extract(data,'$.error') is not null order by stamp desc limit 40""")],
         risk=ev.read(c,'risk'),attribution={k:workflow.attribution(c,k,b) for k,b in state['books'].items()})
