@@ -4,11 +4,12 @@ import * as ec from 'echarts'
 import './style.css'
 import './brief.css'
 import './terminal.css'
+import {Valuation,useValuation,localValueAnswer} from './Valuation'
 import {Profiles} from './Profiles'
 import {Quarter,PanelLink,usePanel} from './Quarter'
 import {Sidebar,Icon} from './Terminal'
 import {Briefing,Hearing,current,reviewStatus} from './Briefing'
-const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理']
+const titles=['投资驾驶舱','科技雷达','行业研究','公司档案','投资委员会','风险管理','模拟交易','投资复盘','Agent 管理','估值与盈利预测']
 const market:any={A:'A 股',HK:'港股',US:'美股'}
 const money=(v:number)=>v.toLocaleString('zh-CN',{maximumFractionDigits:2})
 const color=(v:number)=>v>=0?'up':'down'
@@ -24,6 +25,7 @@ function App(){
   localStorage.setItem('aic-style',dark?'night':'day')
  },[dark])
  const panel=usePanel()
+ const values=useValuation()
  const [company,chooseCompany]=useState('')
  function openFile(t:string){chooseCompany(t);go(3)}
  const [ticker,pick]=useState('')
@@ -68,7 +70,8 @@ function App(){
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
  {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
  {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile}/>}
- {page==3&&<Profiles key={mode} d={d} target={company} panel={demo?undefined:panel} demo={demo} inspect={(t:string)=>{pick(t);go(4)}}/>}
+ {page==9&&<Valuation data={demo?null:values} demo={demo} target={company} open={openFile}/>}
+ {page==3&&<Profiles key={mode} values={demo?null:values} value={(t:string)=>{chooseCompany(t);go(9)}} d={d} target={company} panel={demo?undefined:panel} demo={demo} inspect={(t:string)=>{pick(t);go(4)}}/>}
  {!data&&page===3?null:!data&&page<5?<article>暂无快照。点击刷新行情与投研，或切换合成行情查看功能。</article>:<>
  {page==1&&<><div className="grid">{data.snap.coverage.map((c:any)=><article key={c.m}><small>{market[c.m]} · 科技候选</small><strong>{rows.filter((r:any)=>r.m==c.m).length} 家</strong><small>{c.total?'读取 '+c.read+' / '+c.total+' 条市场记录':'全市场分母未知'}　{c.error?(demo?'演练':'备用名单'):''}</small></article>)}</div></>}
  {page==0&&<Briefing d={d} rows={rows} books={b} go={go} inspect={(t:string)=>{pick(t);go(4)}} find={(term:string,m:string)=>{f(term);scopeTo(m);go(1)}}/>}
@@ -85,5 +88,5 @@ function App(){
  <small>401 请检查密钥　403 访问权限　404 接口或模型　429 额度或频率　400 参数兼容性</small></>:<aside>当前终端仍运行旧版服务。重启后可查看诊断记录。</aside>}
  <details><summary>研究流程与 Skills</summary>{d.skills.join(' / ')}</details></article><article><h3>调度与审计</h3>{d.events.map((e:any)=><p key={e.id}>{e.stamp}　{e.action}　{e.detail}</p>)}</article></>}
  </>}</main>
- {show&&<section><button style={{float:'right'}} onClick={()=>toggle(false)}>关闭</button><h3>投资助理</h3><p>只读查询 · {demo?'合成测试':'当前快照'}</p><button className="soft" onClick={()=>say(reviewStatus(d))}>本轮为何没有决议？</button><button className="soft" onClick={()=>say(['AI','CIO'].map(k=>k+' 账户 · 持仓 '+Object.keys(b[k].positions).length+' 家，若全部持仓下跌 20%，模拟损益 ¥ '+money(b[k].stress)).join('\n'))}>压力测试</button><textarea placeholder="查询公司代码或产业方向"  value={q} onChange={e=>query(e.target.value)}/><button disabled={!q||pending} onClick={async()=>{wait(true);try{say((await post('ask',{mode,q})).text)}catch(e){say(String(e))}finally{wait(false)}}}>查询</button><p>{answer}</p></section>}</>}
+ {show&&<section><button style={{float:'right'}} onClick={()=>toggle(false)}>关闭</button><h3>投资助理</h3><p>只读查询 · {demo?'合成测试':'当前快照'}</p><button className="soft" onClick={()=>say(reviewStatus(d))}>本轮为何没有决议？</button><button className="soft" onClick={()=>say(['AI','CIO'].map(k=>k+' 账户 · 持仓 '+Object.keys(b[k].positions).length+' 家，若全部持仓下跌 20%，模拟损益 ¥ '+money(b[k].stress)).join('\n'))}>压力测试</button><textarea placeholder="查询公司代码或产业方向"  value={q} onChange={e=>query(e.target.value)}/><button disabled={!q||pending} onClick={async()=>{wait(true);try{say((!demo&&localValueAnswer(values,q))||(await post('ask',{mode,q})).text)}catch(e){say(String(e))}finally{wait(false)}}}>查询</button><p>{answer}</p></section>}</>}
 createRoot(document.getElementById('root')!).render(<App/>)

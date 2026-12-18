@@ -6,6 +6,10 @@ os.chdir(BASE)
 sys.path.insert(0,str(BASE/'.state/deps'))
 if __name__=='__main__':
     import uvicorn
+    if '--valuation' in sys.argv:
+        from src.valuation import refresh
+        refresh()
+        sys.exit()
     if '--profiles' in sys.argv:
         from src.profiles import refresh
         packet=refresh()
@@ -25,10 +29,13 @@ if __name__=='__main__':
             except Exception as exc:
                 print('三个月数据更新未完成',type(exc).__name__)
             try:
-                run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
-            finally:
                 from src.profiles import daily as refresh_profiles
+                from src.valuation import refresh as value
                 refresh_profiles()
+                value(daily=True)
+            except Exception as exc:
+                print('档案或估值更新未完成',type(exc).__name__)
+            run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
         sys.exit()
     port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8765
     if '--run' not in sys.argv and '--check' not in sys.argv:

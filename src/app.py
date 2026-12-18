@@ -66,6 +66,9 @@ def run(mode='live',slot='manual'):
                     from .quarter import context
                     quarter=context(datetime.fromisoformat(snap['at']))
                     if quarter:snap['quarter']=quarter
+                    from .valuation import context as estimates
+                    value=estimates(datetime.fromisoformat(snap['at']))
+                    if value:snap['valuation']=value
                 put(c,'checkpoint',dict(key=key,rev=revision,time=time.time(),hash=freeze(snap)))
             if not snap['rows']:
                 put(c,'checkpoint',{})
@@ -110,6 +113,11 @@ def load_view(c,mode):
 def public_profiles():
     from .profiles import read_files
     return JSONResponse(read_files(),headers={'Cache-Control':'no-store'})
+
+@app.get('/valuation.json')
+def valuation_view():
+    from .valuation import latest
+    return JSONResponse(latest(),headers={'Cache-Control':'no-store'})
 
 @app.get('/quarter.json')
 def quarter_view():

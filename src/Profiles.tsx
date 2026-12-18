@@ -51,7 +51,7 @@ function Financials({f,old,ticker}:{f?:Fact,old:boolean,ticker:string}){
  <small>{p.notice?'数据商记录日期 '+p.notice:'未提供公告日，仅供当下查阅'}　采集 {f.at.slice(0,10)} · {f.hash.slice(0,8)}</small></div>
  </article>
 }
-export function Profiles({d,panel,demo,target,inspect}:{d:any,panel:any,demo:boolean,target:string,inspect:(t:string)=>void}){
+export function Profiles({d,panel,demo,target,inspect,values,value}:{values:any,value:(t:string)=>void,d:any,panel:any,demo:boolean,target:string,inspect:(t:string)=>void}){
  const [files,set]=useState<Files>()
  const [key,select]=useState(target),[term,search]=useState(''),[sector,choose]=useState(''),[m,scope]=useState(''),[tier,filter]=useState('')
  const detail=useRef<HTMLDivElement>(null)
@@ -109,6 +109,7 @@ export function Profiles({d,panel,demo,target,inspect}:{d:any,panel:any,demo:boo
  </article>
  if(!active)return <div className="files">{archive}<article>未找到匹配的公司。请尝试证券代码或重置筛选。</article></div>
  const {id,xs,selected:s}=active,t=s.t
+ const estimate=values?.rows?.find((x:any)=>x.t===t)
  const row=all.find(x=>x.t===t),hist=pool.find(x=>x.t===t)
  const cash=panel?.cash?.[id],casefile=data?.companies.find((v:any)=>v.t===id),filing=casefile?.filing
  const replay=data?.backtest?.find((v:any)=>v.t===t)
@@ -133,6 +134,8 @@ export function Profiles({d,panel,demo,target,inspect}:{d:any,panel:any,demo:boo
  <small>{panel.start} 至 {panel.end}　相对{panel.markets[s.m].benchmark.name} {hist.excess.toFixed(2)} 个百分点　同市场同行涨跌排名 {peers.findIndex(x=>x.t===t)+1} / {peers.length}</small>
  <div className="filefoot">{history?.urls[t]&&<Link url={history.urls[t]}>日线来源</Link>}{history?.extra[t]&&<Link url={history.extra[t]}>腾讯补收盘</Link>}<small>快照 {panel.id.slice(0,12)}</small></div></>:!demo&&<small>暂无可比三个月数据。{panel?.errors[t]}</small>}
  </article>
+ {!demo&&<article><div className="filehead"><h3>估值与盈利预测</h3><button className="soft" onClick={()=>value(t)}>查看估值依据</button></div>
+ {estimate&&Date.now()-Date.parse(values.at)>36*3600000?<small>历史估值已过期，待更新</small>:estimate?<><b>{estimate.decision}　·　{estimate.tag}</b><p>{estimate.reason}</p><small>{values.end} 收盘　·　{estimate.scenarios?.map((s:any)=>s.name+' '+(s.value?.toFixed(2)??'—')).join('　')} {estimate.scenarios?estimate.currency:''}　仅供研究</small></>:<small>等待估值数据</small>}</article>}
  {!demo&&<Financials ticker={t} f={files?.files[t]} old={!!files?.gaps.includes(t)}/>}
  {!demo&&id==='MU'&&<article><h3>核对记录　<small>2027 财年第一季度 · 截至 2026-12-03</small></h3>
  <p>公司披露季度营收 636.1 亿美元，高于上季指引上限 630 亿美元。需继续跟踪毛利率和扩产投入。</p>

@@ -8,7 +8,7 @@ page.on('pageerror',e=>{console.error(e);process.exitCode=1})
 await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8765/')
 await page.waitForSelector('article')
 await page.waitForTimeout(800)
-if(await page.locator('nav button').count()!==9)throw Error('unexpected number of nav links')
+if(await page.locator('nav button').count()!==10)throw Error('unexpected number of nav links')
 await page.getByRole('button',{name:'Agent 管理'}).waitFor()
 await page.screenshot({path:'.state/home.png'})
 await page.getByRole('button',{name:'切换浅色'}).click()
@@ -41,7 +41,7 @@ if(await page.locator('.voice').count()!==5)throw Error('role count')
 await page.locator('nav button').first().click()
 await page.locator('.rotation button').first().click()
 if(!await page.locator('article input').first().inputValue())throw Error('sector search')
-for(let i=0;i<9;i++){
+for(let i=0;i<10;i++){
  await page.locator('nav button').nth(i).click()
  console.log(await page.locator('h1').textContent())
 }
@@ -59,7 +59,7 @@ await page.waitForTimeout(350)
 await page.screenshot({path:'.state/mobile.png'})
 for(const width of [375,768,1024,1366]){
  await page.setViewportSize({width,height:900})
- for(let i=0;i<9;i++){
+ for(let i=0;i<10;i++){
   await page.locator('nav button').nth(i).click()
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2))throw Error('overflow '+width+' / '+i)
  }

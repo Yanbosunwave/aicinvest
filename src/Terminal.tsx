@@ -23,8 +23,8 @@ const marks={
 export function Icon({name,size=18}:{name:string,size?:number}){
  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d={marks[name]}/></svg>
 }
-const navMarks=['desk','radar','network','building','team','shield','trade','chart','chip']
-const groups={0:'市场研究',4:'决策与执行',8:'系统'}
+const navMarks=['desk','radar','network','building','team','shield','trade','chart','chip','bars']
+const groups={0:'市场研究',4:'决策与执行',8:'系统',9:'估值研究'}
 export function Sidebar({titles,go,page,d}:any){
  return <nav aria-label="工作台导航"><div className="identity">
  <svg viewBox="0 0 42 42" width="39" height="39" fill="none" aria-hidden="true">
