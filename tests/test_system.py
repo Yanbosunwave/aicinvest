@@ -1,6 +1,8 @@
 from src import app as api
 from src import agents,market
 from src.ledger import *
+from contextlib import closing
+from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,6 +51,7 @@ def test_ui_approval():
     assert client.get('/api/desk').json()['data'] is None
 
 def test_recovery(monkeypatch):
+    monkeypatch.setattr(api,'configured',lambda provider:True)
     def sample(mode):return market.scan('demo')
     monkeypatch.setattr(api,'scan',sample)
     original=api.summarize
@@ -62,6 +65,52 @@ def test_recovery(monkeypatch):
     events=api.desk()['events']
     assert sum(e['action']=='完成' for e in events)==1
     assert any(e['action']=='恢复' for e in events)
+
+@pytest.mark.parametrize('refresh_only,state',[(True,'quotes_only'),(False,'unconfigured')])
+def test_refresh_without_models_has_no_decision(monkeypatch,refresh_only,state):
+    monkeypatch.setattr(api,'scan',lambda mode:market.scan('demo'))
+    with closing(api.db()) as c:
+        api.ev.install(c)
+        api.put(c,'last_review',dict(at='2026-12-18T17:37:09+08:00',hash='previous',companies=[dict(t='NVDA',voices=[dict(role='行业研究员')])]))
+    with patch.object(api,'research') as model:
+        api.run('live','06:30' if refresh_only else 'manual',refresh_only=refresh_only)
+        assert not model.called
+    with closing(api.db()) as c:
+        assert c.execute('select count(*) from review').fetchone()[0]==0
+        assert api.ev.read(c,'live')['research']['state']==state
+    view=api.desk()['data']
+    assert view['research']['previousHash']=='previous'
+    assert view['companies'][0]['t']=='NVDA'
+
+
+def test_public_refresh_settles_existing_order(monkeypatch):
+    from test_paper import evidence,stamp
+    from src import investment,paper
+    from src.sessions import opening
+    due=opening('NVDA',stamp)
+    with closing(api.db()) as c:
+        api.ev.install(c)
+        control=investment.switch(c,'enabled',stamp)
+        state=paper.empty()
+        initial=evidence()
+        initial['snap']['epoch']=control['epoch']
+        initial['hash']=market.digest(initial['snap'])
+        paper.advance(state,initial,stamp,control=control)
+        api.put(c,'paper',state)
+    later=evidence(due,due)
+    later['snap']['rows']=[dict(t='NVDA',n='英伟达',m='US',s='AI算力',p=115,ch=0,relative=0,src='fixture',session='2026-12-17',series=[])]
+    monkeypatch.setattr(api,'scan',lambda mode:later['snap'])
+    monkeypatch.setattr(api,'enrich',lambda snap:None)
+    monkeypatch.setattr(api,'now',lambda:due)
+    with patch('src.quarter.context',return_value=None),patch('src.valuation.context',return_value=None),patch.object(api,'research') as model:
+        api.run('live','06:30',refresh_only=True)
+        assert not model.called
+    with closing(api.db()) as c:
+        state=api.ev.read(c,'paper')
+        assert len(state['books']['AI']['fills'])==1
+        assert c.execute('select count(*) from review').fetchone()[0]==0
+        assert api.ev.read(c,'live')['research']['state']=='quotes_only'
+
 
 def test_budget(monkeypatch):
     for name,value in [('OPENAI_API_KEY','test'),('AIC_OPENAI_MODEL','mock'),('AIC_OPENAI_MAX_CNY_PER_M','500000')]:

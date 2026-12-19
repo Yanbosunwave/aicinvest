@@ -5,7 +5,7 @@ try{
  const p=await b.newPage({viewport:{width:1440,height:980}})
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
  await p.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766')
- await p.locator('.dispatch summary').click()
+ await p.locator('.dispatch > details > summary').click()
  await p.getByRole('button',{name:/市场监测/}).click()
  await p.locator('.org').waitFor()
  if(await p.locator('.org>div').count()!==8)throw Error('departments')

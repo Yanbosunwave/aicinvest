@@ -50,9 +50,9 @@ export function Operations({page,d,action,go,pending}:any){
  {mode==='enabled'&&<button disabled={pending} onClick={()=>action('authority/paused',{})}>立即暂停</button>}
  {mode!=='closed'&&<button className="soft" disabled={pending} onClick={()=>action('authority/closed',{})}>关闭自动模拟</button>}
  </article>
- const decisions=<article><h3>审议轨迹 · 今日 {o.reviewCount} 条</h3>
+ const decisions=<article><h3>审议轨迹 · 今日 {o.reviewCount} 项决策 · {o.researchCount} 条研究</h3>
  {o.reviews.length===0&&<p>新版尚无审议记录。历史模型意见仍保留在投委会。</p>}
- {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {r.action}</b>　{r.record.check}</summary>
+ {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {r.state}</b>　{r.action}　{r.record.check}</summary>
  <p>持股 {r.record.current} → {r.record.target}　预计金额 ¥{money(r.record.amount)}　{r.record.invalidate}</p>{detail(r.record)}</details>)}</article>
  return <div className="ops">
  {o.sources.some((s:any)=>s.failures>=3)&&<article className="urgent">数据源连续失败　{o.sources.filter((s:any)=>s.failures>=3).map((s:any)=>s.name+' · '+s.error).join('，')}</article>}

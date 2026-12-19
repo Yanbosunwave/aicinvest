@@ -41,9 +41,11 @@ def test_fixed_review(c,monkeypatch):
     assert organization.view(c,stamp,event=eid)['orders']
     due=opening('NVDA',stamp)
     paper.settle(state,evidence(due,due)['snap'],due,ctrl)
+    ev.put(c,'paper',state)
     assert len(state['books']['AI']['fills'])==1
     assert not state['books']['CIO']['fills']
     result=organization.view(c,stamp+timedelta(minutes=1))
+    assert result['reviews'][0]['state']=='已模拟成交'
     assert len(result['departments'])==8
     assert sum(len(s['posts']) for s in result['departments'])==25
     monkeypatch.setenv('AIC_EVENT_CNY','0')

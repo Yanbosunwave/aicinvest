@@ -1,6 +1,6 @@
 from datetime import timedelta
 from contextlib import closing
-from src import investment as inv,bulletin,events as ev,market,agents,paper
+from src import investment as inv,bulletin,events as ev,market,agents,paper,organization
 from src.sessions import opening
 from test_paper import stamp,evidence
 import json,pytest,copy
@@ -94,6 +94,24 @@ def test_daily(c,tmp_path):
     assert '异常' in rows[0]['body'] and '1只' in rows[0]['body']
     assert json.loads(rows[1]['detail'])['late'] and json.loads(rows[1]['detail'])['riskChecks']==1
     assert '缺报' in rows[-1]['body']
+
+def test_empty_refresh_is_not_a_decision(c):
+    record=dict(signed=False,voices=[],check='审议未齐，禁止生成模拟指令')
+    c.execute('insert into review values(?,?,?,?,?,?)',
+        ('legacy',stamp.isoformat(),'','NVDA','DEFER',ev.encode(record)))
+    body,detail=bulletin.build(c,(stamp-timedelta(hours=1)).isoformat(),(stamp+timedelta(hours=1)).isoformat())
+    view=organization.view(c,stamp)
+    assert '未发起模型审议' in body
+    assert detail['researchRecords']==0 and detail['skippedEmptyRefreshes']==1
+    assert view['reviewCount']==0 and view['researchCount']==0
+    assert view['reviews'][0]['state']=='未配置模型'
+
+
+@pytest.mark.parametrize('action,state',[('DEFER','证据不足'),('WATCH','投委会主动不交易'),('HOLD','投委会主动不交易')])
+def test_signed_no_trade_states(action,state):
+    row=dict(action=action,record=dict(signed=True,voices=[{}]*5,order=None))
+    assert organization.review_state(row)==state
+
 
 def test_no_implicit_authority():
     s=paper.empty()

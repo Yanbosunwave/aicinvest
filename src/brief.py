@@ -3,8 +3,12 @@ from .research import CASES
 def write_brief(out):
     s=out['snap']
     rows=s['rows']
-    lines=['# 智研资本 · '+out['slot']+' 研究简报','',s['at']+' 采集。覆盖 '+str(len(rows))+' 条候选，未核实全市场分母。','',
-           '历史披露仅供回顾，签核状态按公司单列。未通过的提案不得成交。','','## 优先核查']
+    state=out.get('research',{}).get('state')
+    title='公开行情简报' if state=='quotes_only' else '研究简报'
+    note={'quotes_only':'本轮仅更新公开行情、净值、风险与合规旧订单，未发起模型审议。',
+        'unconfigured':'本轮未配置模型，未发起模型审议。'}.get(state,'历史披露仅供回顾，签核状态按公司单列。未通过的提案不得成交。')
+    lines=['# 智研资本 · '+out['slot']+' '+title,'',s['at']+' 采集。覆盖 '+str(len(rows))+' 条候选，未核实全市场分母。','',
+           note,'','## 优先核查']
     for r in rows[:8]:
         lines.append(f"- {r['n']}（{r['t']}）涨跌 {r['ch']:+.2f}%，相对同市场样本中位数 {r['relative']:+.2f} 个百分点。来源 {r['src']}")
     for company in out['companies']:

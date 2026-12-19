@@ -21,6 +21,28 @@ def decode(r,*keys):
     return obj
 
 
+def attempted(row):
+    record=row['record']
+    return bool(record['signed'] or record.get('voices') or record.get('researchAttempted'))
+
+
+def review_state(row,filled=frozenset()):
+    record=row['record']
+    voices=record.get('voices',[])
+    if record['signed']:
+        if row['action']=='DEFER':return '证据不足'
+        if row['action'] in ('HOLD','WATCH','AVOID'):return '投委会主动不交易'
+        if record.get('order') in filled:return '已模拟成交'
+        return '已签核待开盘' if record.get('order') else '证据不足'
+    if len(voices)==5:
+        try:
+            if json.loads(voices[4]['text']).get('approved') is False:return '独立风控否决'
+        except (ValueError,TypeError,KeyError):pass
+        return '证据不足'
+    if voices:return '部分研究完成'
+    return '模型调用失败' if record.get('researchAttempted') else '未配置模型'
+
+
 def departments(c,at,state):
     jobs=list(c.execute("""select stage,status,updated,title from jobs join inbox on id=event
           order by updated desc"""))
@@ -84,10 +106,14 @@ def view(c,at,day='',event='',ticker=''):
     if any(r['failures'] for r in sources):ideas.append('按失败来源复测时区、权限与字段，再用同日样本比对覆盖率。')
     if any(r['status']!='ok' for r in recent):ideas.append('用失败样本回放输出格式与长度，统计完整签核率和每次成本。')
     history=[decode(x,'record') for x in c.execute('select * from review order by stamp desc limit 60')]
-    if any(not x['record']['signed'] for x in history):ideas.append('核对未签核的证据与角色，保持禁单，补审前验证快照时效。')
-    total=c.execute('select count(*) from review where stamp>=?',[start]).fetchone()[0]
+    filled={f['id'] for b in state['books'].values() for f in b['fills']}
+    for row in history:row['state']=review_state(row,filled)
+    if any(attempted(x) and not x['record']['signed'] for x in history):ideas.append('核对未签核的证据与角色，保持禁单，补审前验证快照时效。')
+    today=[decode(x,'record') for x in c.execute('select * from review where stamp>=?',[start])]
+    total=sum(x['record']['signed'] for x in today)
+    research_count=sum(attempted(x) for x in today)
     provisional=bulletin.build(c,last['cutoff'] if last else start,at.isoformat())[0]
-    return dict(reviewCount=total,heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
+    return dict(reviewCount=total,researchCount=research_count,heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
         lastSuccess=ev.read(c,'last_success'),authority=ev.read(c,'authority',investment.OFF),
         sources=sources,today=str(at.date()),brief=decode(last,'detail') if last else None,preview=provisional,
         days=[r[0] for r in c.execute('select day from daily order by day desc')],

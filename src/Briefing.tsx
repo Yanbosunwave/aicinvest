@@ -55,7 +55,8 @@ function Spark({series,t,m}:any){
 }
 
 export function Briefing({d,rows,books,go,inspect,find}:any){
- const {companies,snap}=d.data, pending=d.paper?.orders.filter((o:any)=>o.CIO.status=='待审批')||[]
+ const {companies,snap,research}=d.data, pending=d.paper?.orders.filter((o:any)=>o.CIO.status=='待审批')||[]
+ const carried=['quotes_only','unconfigured'].includes(research?.state)
  const demo=snap.mode=='demo', positions=Object.keys(books.CIO.positions)
  const awaiting=demo?[]:pending
  const incomplete=companies.filter((c:any)=>c.voices.length<5)
@@ -72,9 +73,10 @@ export function Briefing({d,rows,books,go,inspect,find}:any){
  const watch=rows.filter((r:any)=>tab=='全部'||r.pool===tab).slice(0,6)
  return <div className="brief">
  <article className="mandate">
- <div className="opening"><Field/><div className="judgement"><span><Icon name="pulse"/>{demo?'合成演练':d.busy?'本轮研究进行中 · 上次记录':'本次投资简报'}</span>
- <h2>{demo?'查看模拟提案':awaiting.length?awaiting.length+' 份提案待审批':incomplete.length?'审议尚未完成，暂无待批提案':'本轮没有待批提案'}</h2>
- <p>{awaiting.length?'最近截止时间 '+awaiting.map((x:any)=>x.due).sort()[0].slice(0,16).replace('T',' '):demo?'在模拟交易页比较不同决策对两个账户的影响。':
+ <div className="opening"><Field/><div className="judgement"><span><Icon name="pulse"/>{demo?'合成演练':d.busy?'本轮研究进行中 · 上次记录':carried?(research.state=='quotes_only'?'仅行情更新 · 最近有效研究':'未配置模型 · 最近有效研究'):'本次投资简报'}</span>
+ <h2>{demo?'查看模拟提案':awaiting.length?awaiting.length+' 份提案待审批':carried?'本轮未发起新审议':incomplete.length?'审议尚未完成，暂无待批提案':'本轮没有待批提案'}</h2>
+ <p>{awaiting.length?'最近截止时间 '+awaiting.map((x:any)=>x.due).sort()[0].slice(0,16).replace('T',' '):demo?'在模拟交易页比较不同决策对两个账户的影响。':carried?
+ '行情、净值、风险与合规旧订单已更新；展示的是 '+(research.previousAt||'此前')+' 的研究，不作为本轮签核。':
  incomplete.length?'已收回 '+all+' / '+(companies.length*5)+' 份意见。'+incomplete.map((c:any)=>d.names[c.t]).join('、')+' 仍缺少完整签核。':'请核对投委会结论与风控意见，已有订单的状态见模拟交易。'}</p>
  <button onClick={()=>go(awaiting.length||demo?6:4)}>{awaiting.length||demo?'处理模拟提案':'查看投委会记录'}　›</button></div>
  <div className="account"><span><Icon name="bars" size={15}/>人机协作账户 · 模拟净值</span><h2>¥ {books.CIO.nav.toLocaleString('zh-CN',{maximumFractionDigits:2})}</h2>
@@ -109,6 +111,7 @@ export function Hearing({d,ticker,pick,rows,go}:any){
  if(!c)return <article>没有待审公司。</article>
  const v=vote(c),r=rows.find((a:any)=>a.t==c.t),filing=c.filing
  return <div className="hearing"><div className="chooser">{co.map((a:any)=><button key={a.t} onClick={()=>pick(a.t)} className={a.t===c.t?'':'soft'}>{d.names[a.t]}　{a.voices.length}/5</button>)}</div>
+ {['quotes_only','unconfigured'].includes(d.data.research?.state)&&<aside>当前为{d.data.research.state=='quotes_only'?'仅行情更新':'未配置模型'}；以下研究来自 {d.data.research.previousAt} 的旧快照，不作为本轮签核。</aside>}
  {!d.canResume&&!r&&<aside>本次审议引用的报价与同市场最近交易日不一致，暂停使用旧价格。</aside>}
  <article><div className="rowhead"><h3>{c.question}</h3><small>{c.t}　{r?<Price code={r.t} price={r.p} day={day(r)} currency={r.m}>{cash[r.m]+r.p+' · '+pct(r.ch)}</Price>:'本期无有效报价'}</small></div>
  <div className="decision"><div><b>{v.title}</b><p>{v.reason||'缺少可验证的投决意见，不生成方向性结论。'}</p></div>

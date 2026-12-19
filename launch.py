@@ -59,7 +59,7 @@ if __name__=='__main__':
                 value(daily=True)
             except Exception as exc:
                 print('档案或估值更新未完成',type(exc).__name__)
-            run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
+            run('live',max(t for t in times if t<=dt.strftime('%H:%M')),refresh_only=True)
         sys.exit()
     port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8766
     if '--run' not in sys.argv and '--check' not in sys.argv:

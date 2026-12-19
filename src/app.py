@@ -1,6 +1,6 @@
 from .market import *
 from .ledger import proposals,replay,attribution
-from .agents import db,money,invoke,research,SKILLS,HOST,closing
+from .agents import db,money,invoke,research,SKILLS,HOST,closing,configured
 from .history import backtest
 from fastapi import FastAPI,HTTPException,BackgroundTasks,Request
 from fastapi.staticfiles import StaticFiles
@@ -39,7 +39,7 @@ def summarize(snap):
     rows=snap['rows']
     return dict(snap=snap,companies=research(snap),backtest=backtest(rows),hash=freeze(snap))
 
-def run(mode='live',slot='manual',trigger=None):
+def run(mode='live',slot='manual',trigger=None,refresh_only=False):
     assert mode=='live'
     key=now().date().isoformat()+slot
     owner=secrets.token_hex(8)
@@ -84,8 +84,15 @@ def run(mode='live',slot='manual',trigger=None):
                 return
             if snap.get('trigger') and (not trigger or trigger['expires']<=now().isoformat()):
                 return dict(complete=False,note='事件已过期或缺独立授权')
-            out=summarize(snap)
-            out.update(slot=slot,version=revision)
+            providers=[name for name in HOST if configured(name)]
+            if not refresh_only and providers:
+                out=summarize(snap)
+                complete=all(len(co['voices'])==5 for co in out['companies'])
+                state='complete' if complete else 'partial' if any(co['voices'] for co in out['companies']) else 'failed'
+            else:
+                out=dict(snap=snap,companies=[],backtest=backtest(snap['rows']),hash=freeze(snap))
+                state='quotes_only' if refresh_only else 'unconfigured'
+            out.update(slot=slot,version=revision,research=dict(state=state,at=snap['at'],providers=providers))
             from .brief import write_brief
             c.execute('BEGIN IMMEDIATE')
             if read(c,'lease')['id']!=owner:
@@ -101,7 +108,8 @@ def run(mode='live',slot='manual',trigger=None):
             put(c,key,out['hash'])
             put(c,'checkpoint',{})
             n=sum(len(co['voices']) for co in out['companies'])
-            log(c,'完成',f"{slot} · {len(snap['rows'])} 家 · 模型回复 {n}/15 · "+out['hash'][:12])
+            progress='仅行情更新' if state=='quotes_only' else '未配置模型，未发起审议' if state=='unconfigured' else f'模型回复 {n}/15'
+            log(c,'完成',f"{slot} · {len(snap['rows'])} 家 · {progress} · "+out['hash'][:12])
             c.commit()
             if slot=='20:30':
                 from .bulletin import close_day
@@ -147,6 +155,9 @@ def desk(mode:Literal['demo','live']='live'):
     with closing(db()) as c:
         data=load_view(c,mode)
         previous=read(c,'last_review') if mode=='live' else None
+        if data and previous and data.get('research',{}).get('state') in ('quotes_only','unconfigured'):
+            data=dict(data,companies=previous['companies'],research=dict(data['research'],
+                previousAt=previous['at'],previousHash=previous['hash']))
         forward=paper.public(read(c,'paper',paper.empty()),now())
         decisions=read(c,'decisions',{})
         events=[dict(r) for r in c.execute('select * from events order by id desc limit 16')]

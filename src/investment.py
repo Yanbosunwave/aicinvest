@@ -75,7 +75,9 @@ def execute(c,forward,out,at,resume):
             signed=True
         except ValueError:pass
         action=v.get('action','DEFER') if signed else 'DEFER'
-        record=dict(market=META[t][0],signed=signed,current=holding,target=holding+(o['qty'] if o else 0),
+        research=out.get('research',{})
+        record=dict(market=META[t][0],signed=signed,researchAttempted=research.get('state') not in ('quotes_only','unconfigured'),
+            researchState=research.get('state','complete' if signed else 'partial'),current=holding,target=holding+(o['qty'] if o else 0),
             amount=round(abs(o['qty'])*o['px'][t]*o['fx'][t],2) if o else None,order=o['id'] if o else None,
             funding='AI 模拟现金' if o and o['qty']>0 else '卖出回笼' if o else None,
             returns=[round(x/valuation['price']-1,4) if x and valuation.get('price') else None for x in prices],
