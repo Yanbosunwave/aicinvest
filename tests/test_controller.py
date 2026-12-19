@@ -10,6 +10,7 @@ from src.sessions import opening
 
 
 def test_fixed_review(c,monkeypatch):
+    monkeypatch.setenv('AIC_OPENAI_PROXY','http://127.0.0.1:51081')
     for provider in agents.HOST:
         monkeypatch.setenv(provider+'_API_KEY','dummy')
         monkeypatch.setenv('AIC_'+provider+'_MODEL','fixture')

@@ -1,3 +1,4 @@
+import {ModelKeys} from './ModelKeys'
 import {Operations} from './operations'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -35,7 +36,7 @@ function App(){
  const [company,chooseCompany]=useState('')
  function openFile(t:string){chooseCompany(t);go(3)}
  const [ticker,pick]=useState('')
- const [page,go]=useState(0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
+ const [page,go]=useState(location.hash==='#models'?8:0),[d,set]=useState<any>(),[mode,change]=useState('live'),[filter,f]=useState(''),[msg,message]=useState(''),[show,toggle]=useState(false),[q,query]=useState(''),[answer,say]=useState(''),[scope,scopeTo]=useState(''),[pending,wait]=useState(false)
  const activeMode=useRef(mode)
  activeMode.current=mode
  useEffect(()=>{window.scrollTo(0,0)},[page])
@@ -73,7 +74,9 @@ function App(){
  <div>{!demo&&data&&!d.canResume&&<span title="重启服务并刷新行情后可使用新版审议流程">新版服务待重启</span>}
  {!demo&&data&&d.canResume&&reviewOpen&&data.companies.some((c:any)=>c.voices.length<5)&&<button title="20 分钟内按需补审，按模型实际调用计费" disabled={pending||d.busy} onClick={()=>action('resume',{})}>补齐审议</button>}
  {!demo&&<button disabled={d.busy||pending} title="更新行情，使用已配置模型，可能产生费用" onClick={()=>action('run',{})}><Icon name="refresh" size={15}/>{d.busy?'正在研究…':'刷新行情与投研'}</button>}</div></div>
+ {!demo&&location.port==='8765'&&<article>旧版工作台保留在此，模型配置和研究请使用 <a href="http://127.0.0.1:8766/#models">8766 统一工作台</a>。</article>}
  {msg&&<aside onClick={()=>message('')}>{msg}</aside>}
+ {!demo&&page===8&&<ModelKeys d={d} post={post} reload={load}/>}
  {!demo&&<Operations {...{page,d,action,go,pending}}/>}
  {!demo&&panel&&page==0&&<PanelLink p={panel} open={()=>go(2)}/>}
  {!demo&&panel&&page==2&&<Quarter p={panel} openFile={openFile} map={map}/>}

@@ -9,17 +9,23 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field
 from typing import Literal
 import secrets,time,threading,re
-from . import paper,agents,events as ev,investment
+from . import paper,agents,events as ev,investment,credentials,model_settings
 from .sessions import enrich
 
 app=FastAPI(docs_url=None,redoc_url=None)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=['localhost','127.0.0.1','testserver'])
 nonce=secrets.token_urlsafe(32)
+app.post('/api/models')(model_settings.settings)
+app.post('/api/models/catalog/{name}')(model_settings.catalog)
 @app.middleware('http')
 async def guard(request:Request,call_next):
     if request.method!='GET' and (request.headers.get('x-desk')!=nonce or request.headers.get("sec-fetch-site","same-origin")!="same-origin"):
         return JSONResponse({"detail":"请刷新工作台"},403)
-    return await call_next(request)
+    response=await call_next(request)
+    if request.url.path.startswith('/api/'):
+        response.headers['Cache-Control']='no-store'
+    response.headers['X-Frame-Options']='DENY'
+    return response
 
 def read(c,k,default=None):
     row=c.execute('select v from state where k=?',[k]).fetchone()
@@ -150,7 +156,7 @@ def desk(mode:Literal['demo','live']='live'):
         for comp in data["companies"]:comp.setdefault("filing",CASES[comp["t"]])
     books=replay(decisions)
     for b in books.values():b.update(attribution(b))
-    return dict(nonce=nonce,data=data,canResume=True,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
+    return dict(nonce=nonce,modelSettings=credentials.status(),data=data,canResume=True,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
                 names={t:n for t,(_,n,_) in META.items()},spend=money(),skills=list(SKILLS),
                 models=[k for k in HOST if os.getenv(k+'_API_KEY') and os.getenv('AIC_'+k+'_MODEL') and os.getenv('AIC_'+k+'_MAX_CNY_PER_M')],
                 proposals=proposals(),decisions=decisions,books=books)

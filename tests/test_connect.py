@@ -13,7 +13,8 @@ def test_selection():
     for bad in ['0','-1','3','DeepSeek']:
         with pytest.raises(ValueError):choose_model(['one','two'],bad)
 
-def test_model_names():
+def test_model_names(monkeypatch):
+    monkeypatch.setenv('AIC_OPENAI_PROXY','http://127.0.0.1:51081')
     items=[{'id':v} for v in ['gpt-test','embedding-model','gpt-test-2026-12-10','tts-1']]
     with patch('httpx.Client.get',return_value=httpx.Response(200,json={'data':items})):
         assert catalog('OPENAI','dummy')[0]==['gpt-test','gpt-test-2026-12-10']
@@ -41,10 +42,11 @@ def test_sec_point_in_time():
 @pytest.mark.parametrize('provider,proxy',[('OPENAI',True),('DEEPSEEK',False),('MOONSHOT',False)])
 def test_provider_transport(provider,proxy):
     from src.agents import model_client
-    with patch('httpx.Client') as client:
+    with patch('src.credentials.openai_proxy',return_value='http://127.0.0.1:51081'), patch('httpx.Client') as client:
         for catalog_mode in [True,False]:
             model_client(provider,catalog=catalog_mode)
             options=client.call_args.kwargs
-            assert options['trust_env'] is proxy
+            assert options['trust_env'] is False
+            assert options['proxy']==('http://127.0.0.1:51081' if proxy else None)
             assert options['follow_redirects'] is False
             assert options.get('verify',True) is True

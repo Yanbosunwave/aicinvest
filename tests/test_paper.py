@@ -80,6 +80,7 @@ def test_incomplete_or_stale():
 @pytest.mark.parametrize('status,result',[(401,'HTTP 401'),(429,'HTTP 429'),(200,'ok')])
 def test_probe_no_secrets(monkeypatch,tmp_path,status,result):
     monkeypatch.setattr(agents,'HOME',tmp_path)
+    monkeypatch.setenv('AIC_OPENAI_PROXY','http://127.0.0.1:51081')
     monkeypatch.setenv('OPENAI_API_KEY','dummy-secret')
     monkeypatch.setenv('AIC_OPENAI_MODEL','sample')
     monkeypatch.setenv('AIC_OPENAI_MAX_CNY_PER_M','10')

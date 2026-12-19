@@ -5,7 +5,7 @@ try{
 const page=await browser.newPage({viewport:{width:1440,height:960}})
 page.setDefaultTimeout(8000)
 page.on('pageerror',e=>{console.error(e);process.exitCode=1})
-await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8765/')
+await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766/')
 await page.waitForSelector('article')
 await page.waitForTimeout(800)
 if(await page.locator('nav button').count()!==12)throw Error('unexpected number of nav links')

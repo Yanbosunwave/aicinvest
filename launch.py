@@ -1,4 +1,4 @@
-"""Local launcher. Credentials remain in memory for this process."""
+"""Local launcher. Local credentials are session-only unless Windows persistence is selected."""
 import os, sys, getpass, webbrowser
 from pathlib import Path
 BASE=Path(__file__).resolve().parent
@@ -61,12 +61,15 @@ if __name__=='__main__':
                 print('档案或估值更新未完成',type(exc).__name__)
             run('live',max(t for t in times if t<=dt.strftime('%H:%M')))
         sys.exit()
-    port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8765
+    port=int(sys.argv[sys.argv.index('--port')+1]) if '--port' in sys.argv else 8766
     if '--run' not in sys.argv and '--check' not in sys.argv:
         import socket
         with socket.socket() as test:
             try:test.bind(('127.0.0.1',port))
-            except OSError:raise SystemExit(f'{port} 已被占用。请在旧服务窗口按 Ctrl+C，或指定 --port {port+1}')
+            except OSError:raise SystemExit(f'{port} 已被占用。请打开 http://127.0.0.1:{port}/ 使用现有服务')
+    if port==8766 and not set(sys.argv).intersection({'--public-only','--check','--run','--keys'}):
+        from src import credentials
+        credentials.start('--auto' in sys.argv)
     if '--keys' in sys.argv:
         from src.setup_models import configure
         configure()
