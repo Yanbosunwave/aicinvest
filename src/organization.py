@@ -1,7 +1,7 @@
 """Read-only operating view. No synthetic status or extrapolated spend."""
 import json
 from datetime import datetime
-from . import workflow,events as ev,paper,investment,bulletin
+from . import workflow,events as ev,paper,investment,bulletin,adapters
 from .market import TZ
 
 ROLES=[
@@ -66,7 +66,8 @@ def departments(c,at,state):
         status=current['status'] if current else ('Completed' if last else 'Idle')
         if i==0:
             if c.execute('select count(*) from sources where owner is not null and due>?',[at.timestamp()]).fetchone()[0]:status='Running'
-            elif c.execute('select count(*) from sources where failures>0').fetchone()[0]:status='Retrying'
+            elif any(r['failures'] for r in c.execute('select name,failures from sources')
+                     if r['name'] not in adapters.RETIRED):status='Retrying'
         calls=[dict(r) for r in c.execute("""select model,count(*) n,sum(status='ok') ok,round(sum(estimate),4) cost
             from calls join spend on uid=spend.rowid where department=? and month=? group by model""",(code,at.strftime('%Y-%m')))]
         posts=[f'A{index+n:02d} '+role for n,role in enumerate(roles.split())]
@@ -96,14 +97,15 @@ def view(c,at,day='',event='',ticker=''):
     counts=dict(c.execute('select level,count(*) from inbox where stamp>=? group by level',[start]))
     sources=[dict(r) for r in c.execute('select * from sources order by failures desc,kind')]
     for s in sources:
-        s.update(due=datetime.fromtimestamp(s['due'],TZ).isoformat())
+        s.update(due=datetime.fromtimestamp(s['due'],TZ).isoformat(),
+            retired=s['name'] in adapters.RETIRED,successor=adapters.RETIRED.get(s['name']))
         if s['kind']=='market':
             latest=c.execute("select max(stamp) from marks where json_extract(data,'$.m')=?",[s['name']]).fetchone()[0]
             s.update(providerTime=latest)
     recent=[dict(r) for r in c.execute("""select stamp,model,role,department,attempt,event,status,estimate,tokens
         from calls join spend on uid=spend.rowid order by uid desc limit 40""")]
     ideas=[]
-    if any(r['failures'] for r in sources):ideas.append('按失败来源复测时区、权限与字段，再用同日样本比对覆盖率。')
+    if any(r['failures'] for r in sources if not r['retired']):ideas.append('按失败来源复测时区、权限与字段，再用同日样本比对覆盖率。')
     if any(r['status']!='ok' for r in recent):ideas.append('用失败样本回放输出格式与长度，统计完整签核率和每次成本。')
     history=[decode(x,'record') for x in c.execute('select * from review order by stamp desc limit 60')]
     filled={f['id'] for b in state['books'].values() for f in b['fills']}

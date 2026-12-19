@@ -5,6 +5,7 @@ from statistics import median
 from zoneinfo import ZoneInfo
 import json,math,re,requests
 import xml.etree.ElementTree as ET
+from urllib.parse import parse_qs,urlsplit
 from .events import CAT,SECTORS,encode
 from .market import TZ
 from . import resources
@@ -13,12 +14,13 @@ NY=ZoneInfo('America/New_York')
 FED='https://www.federalreserve.gov/feeds/press_monetary.xml'
 BIS='https://www.federalregister.gov/api/v1/documents.json?conditions[agencies][]=industry-and-security-bureau&per_page=30'
 HK='https://www.hkexnews.hk/ncms/json/eds/lcisehk1relsdc_1.json'
-SEC='https://data.sec.gov/submissions/CIK0001045810.json'
+SEC_IR='https://investor.nvidia.com/rss/SECFiling.aspx?Exchange=CIK&Symbol=0001045810'
 CN='https://np-anotice-stock.eastmoney.com/api/security/ann?sr=-1&page_size=100&page_index=1&ann_type=A&stock_list='
 INDEX={'A':'sh000300','HK':'hkHSI','US':'us.INX'}
 FEEDS={**{k:'overseas' if k in ('NVIDIA','SK 海力士','三星') else 'news' for k in resources.SOURCES},
        '美联储':'policy','BIS':'policy','东方财富':'announcement','港交所':'announcement',
-       'SEC · NVDA':'overseas',**{m:'market' for m in INDEX},'双账本':'portfolio'}
+       'NVIDIA IR · SEC':'overseas',**{m:'market' for m in INDEX},'双账本':'portfolio'}
+RETIRED={'SEC · NVDA':'NVIDIA IR · SEC'}
 
 
 def get(url):
@@ -88,6 +90,31 @@ def alerts(c,rows,held):
                        sectors=[s],excess=excess,sample=[r['t'] for r in group])
 
 
+def sec_ir(raw,at):
+    if len(raw)>3_000_000 or b'<!DOCTYPE' in raw.upper() or b'<!ENTITY' in raw.upper():raise ValueError('invalid feed')
+    rows=[]
+    for item in ET.fromstring(raw).findall('./channel/item')[:100]:
+        title=item.findtext('title') or ''
+        match=re.fullmatch(r'NVIDIA Corporation - (10-Q|10-K|8-K) - .+',title)
+        if not match:continue
+        try:
+            url=urlsplit(item.findtext('link') or '')
+            filing=parse_qs(url.query).get('FilingId',[])
+            if (url.scheme!='https' or url.netloc!='investor.nvidia.com' or
+                url.path!='/financial-info/sec-filings/sec-filings-details/default.aspx' or
+                len(filing)!=1 or not filing[0].isdecimal()):continue
+            published=parsedate_to_datetime(item.findtext('pubDate'))
+            if not published.tzinfo:continue
+            stamp=published.replace(hour=23,minute=59,second=0,microsecond=0)
+            if not (stamp<=at and (at-stamp).days<=30):continue
+        except (ValueError,TypeError,AttributeError,OverflowError):continue
+        day=str(stamp.date())
+        rows.append(dict(source='NVIDIA IR · SEC',kind='overseas',title='NVIDIA '+match[1]+' '+day,
+            url=url.geturl(),stamp=stamp.isoformat(),tickers=['NVDA'],period=day,key=filing[0],
+            verification='发行人 SEC 申报索引，原文待核'))
+    return rows
+
+
 def fetch(name,at):
     if name in INDEX:return quotes(name,at)
     if name in resources.SOURCES:
@@ -122,10 +149,6 @@ def fetch(name,at):
             if not tickers:continue
             dt=datetime.strptime(item['relTime'],'%d/%m/%Y %H:%M').replace(tzinfo=TZ)
             add(item['title'],'https://www.hkexnews.hk'+item['webPath'],dt,tickers)
-    elif name=='SEC · NVDA':
-        doc=get(SEC).json()['filings']['recent']
-        for form,dt,access,file,period in zip(*(doc[k] for k in ('form','acceptanceDateTime','accessionNumber','primaryDocument','reportDate'))):
-            if form.startswith(('10-Q','10-K','8-K')):
-                add('NVIDIA '+form+' '+period,'https://www.sec.gov/Archives/edgar/data/1045810/'+access.replace('-','')+'/'+file,
-                    datetime.fromisoformat(dt.replace('Z','+00:00')),['NVDA'],period=period or dt[:10],key=access)
+    elif name=='NVIDIA IR · SEC':
+        rows.extend(sec_ir(get(SEC_IR).content,at))
     return rows

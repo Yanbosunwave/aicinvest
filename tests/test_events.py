@@ -1,6 +1,6 @@
 import pytest
 from datetime import datetime,timedelta
-from src import agents,events as ev,monitor as m,workflow
+from src import agents,events as ev,monitor as m,workflow,adapters
 from src.market import TZ
 from contextlib import closing
 
@@ -40,6 +40,25 @@ def test_policy(c):
     workflow.analyze(c,row,AT,[{},{},{}])
     assert ev.claim(c,'committee',AT)['id']==row['id']
     assert not ev.claim(c,'committee',AT+timedelta(hours=1))
+
+
+def test_nvidia_ir_sec_feed(c):
+    def entry(form,title,filing,host='investor.nvidia.com'):
+        return f'''<item><title>NVIDIA Corporation - {form} - {title}</title>
+        <link>https://{host}/financial-info/sec-filings/sec-filings-details/default.aspx?FilingId={filing}</link>
+        <pubDate>Wed, 16 Dec 2026 00:00:00 -0500</pubDate></item>'''
+    raw=('<rss><channel>'+entry('10-Q','Quarterly Report','19998776')+
+        entry('8-K','Current report filing','19998756')+entry('NT 10-Q','Late filing','1')+
+        entry('4','Ownership','2')+entry('10-K','Annual Report','3','example.org')+'</channel></rss>').encode()
+    at=AT+timedelta(days=1)
+    rows=adapters.sec_ir(raw,at)
+    assert len(rows)==2 and rows[0]['key']=='19998776'
+    assert rows[0]['stamp']=='2026-12-16T23:59:00-05:00'
+    assert rows[0]['verification']=='发行人 SEC 申报索引，原文待核'
+    for row in rows:ev.ingest(c,row,at)
+    assert c.execute('select count(*) from inbox').fetchone()[0]==2
+    assert {r[0] for r in c.execute('select kind from inbox')}=={'filing'}
+    assert c.execute("select count(*) from jobs where stage='local'").fetchone()[0]==2
 
 
 def test_interruption(c,monkeypatch):

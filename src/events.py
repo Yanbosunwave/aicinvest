@@ -53,7 +53,7 @@ def classify(d):
         return (3,'政策原文待核') if d.get('sectors') else (1,'宏观摘要')
     if d['kind']=='price':
         return (4 if d.get('held') and abs(d.get('change',0))>=10 else 3 if d.get('held') else 2),'价格、量能或相对表现越界'
-    if d['kind']=='filing' or re.search(r'季度报告|年度报告|半年度报告|年報|中期業績|季度業績|10-[KQ]|quarterly results',title,re.I):
+    if d['kind']=='filing' or re.search(r'季度报告|年度报告|半年度报告|年報|中期業績|季度業績|10-[KQ]|8-K|quarterly results',title,re.I):
         d['kind']='filing'
         return 3,'业绩及估值复核'
     if re.search(r'业绩预告|重大合同|重组|并购|收购|問詢|问询|股权|盈利警告|merger|acquisition|export control',title,re.I):
@@ -105,7 +105,7 @@ def ingest(c,d,at):
     if kind=='filing' and tickers and 'period' in d:clean='report'
     if kind in ('filing','announcement') and clean!='report':clean+='|'+','.join(sorted(tickers))
     family=digest([period,d.get('key',clean),kind if kind not in ('news','overseas') else 'news'])
-    if clean=='report':family=digest([period,clean,sorted(tickers)])
+    if clean=='report':family=digest([period,clean,d.get('key',''),sorted(tickers)])
     revision=d.get('revision') or (title if re.search('更正|修订|correction|revised|/A$',title,re.I) else '')
     eid=digest([family,revision])
     raw=digest([eid,d['source'],d['url'],title,d['stamp']])

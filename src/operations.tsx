@@ -55,7 +55,7 @@ export function Operations({page,d,action,go,pending}:any){
  {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {r.state}</b>　{r.action}　{r.record.check}</summary>
  <p>持股 {r.record.current} → {r.record.target}　预计金额 ¥{money(r.record.amount)}　{r.record.invalidate}</p>{detail(r.record)}</details>)}</article>
  return <div className="ops">
- {o.sources.some((s:any)=>s.failures>=3)&&<article className="urgent">数据源连续失败　{o.sources.filter((s:any)=>s.failures>=3).map((s:any)=>s.name+' · '+s.error).join('，')}</article>}
+ {o.sources.some((s:any)=>!s.retired&&s.failures>=3)&&<article className="urgent">数据源连续失败　{o.sources.filter((s:any)=>!s.retired&&s.failures>=3).map((s:any)=>s.name+' · '+s.error).join('，')}</article>}
  {o.alerts.length>0&&<article className="urgent"><strong>重大风险 · L4</strong>　{o.alerts.join('　')}</article>}
  {page===0&&<article className="dispatch"><div className="opshead"><strong>{b?b.day+' ｜ 智研资本每日简报'+(b.detail.late?' · 补报':''):'今日工作记录 · 尚未结报'}</strong>
  <button className="soft" onClick={()=>go(8)}>{o.active?'监控运行中':'监控心跳待核'}　市场监测 ↗</button></div>
@@ -71,8 +71,8 @@ export function Operations({page,d,action,go,pending}:any){
  <p>最近成功 {date(o.lastSuccess)}　·　供应商延时快照，实际延迟未知。监控信号不直接用于成交。</p>
  <div className="levels"><button className={level<0?'':'soft'} onClick={()=>filter(-1)}>当日入库 {o.raw} → {Object.values(o.levels).reduce((x:number,y:any)=>x+y,0) as number}</button>
  {[4,3,2,1,0].map(i=><button className={level===i?'':'soft'} key={i} onClick={()=>filter(i)}>L{i}　{o.levels[i]||0}</button>)}</div>
- <details><summary>数据源 {o.sources.length}　·　{ o.sources.filter((s:any)=>s.failures).length } 个异常</summary>
- <div className="sourcegrid">{o.sources.map((s:any)=><div key={s.name}><strong>{s.name}</strong>　<b className={s.failures?'warn':''}>{s.error|| (s.success?'已响应':'待核')}</b>
+ <details><summary>数据源 {o.sources.filter((s:any)=>!s.retired).length}　·　{ o.sources.filter((s:any)=>!s.retired&&s.failures).length } 个异常</summary>
+ <div className="sourcegrid">{o.sources.map((s:any)=><div key={s.name}><strong>{s.name}</strong>　<b className={!s.retired&&s.failures?'warn':''}>{s.retired?'已停用 · 改用 '+s.successor:s.error|| (s.success?'已响应':'待核')}</b>
  <small>间隔 {s.frequency}s　连续失败 {s.failures}<br/>检查 {date(s.checked)}<br/>成功 {date(s.success)}<br/>下次 {date(s.due)}{s.providerTime&&<><br/>供应商 {s.providerTime}</>}</small></div>)}</div></details>
  <details><summary>任务队列 · 最近 {o.jobs.length} 条</summary>{o.jobs.map((j:any)=><Job key={j.event+j.stage} j={j}/>)}</details>
  <h4>今日入库与未过期重大事件 · 按级别筛选</h4><div className="oplist">{activities.map((e:any)=><Event key={e.id} e={e}/>)}{!activities.length&&<small>当前范围内暂无匹配事件</small>}</div></article>
