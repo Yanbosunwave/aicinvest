@@ -51,6 +51,8 @@ input::placeholder,textarea::placeholder{color:var(--muted)}
 .line>div{gap:7px;flex-wrap:wrap}
 .line button{gap:6px;font-size:13px;color:var(--accent);padding:4px 0 4px 8px;background:none;margin:0}
 .line>div:first-child span{font-family:var(--mono)}
+.legal-disclaimer{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px;padding:9px 13px;border-left:3px solid var(--edge);background:var(--panel);color:var(--muted);font-size:12px;line-height:1.65}
+.legal-disclaimer b{flex-shrink:0;color:var(--fg);font-weight:600}
 .line button:disabled svg{animation:spin 1.4s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 th,td{border-color:var(--edge)}
