@@ -1,7 +1,7 @@
 """Durable evidence, linked revisions and resumable work. Timestamps in Shanghai."""
 from datetime import datetime,timedelta
 import json,re
-from .market import ROOT,TZ,SECTORS,FOCUS,digest
+from .market import ROOT,TZ,SECTORS,digest
 
 CAT={r['t']:r for r in json.loads((ROOT/'src/catalog.json').read_bytes())}
 CHAINS=json.loads((ROOT/'src/chains.json').read_bytes())
@@ -115,7 +115,7 @@ def ingest(c,d,at):
         period,d.get('verification','二手线索，待核原文'),encode(d)))
     if c.execute('select 1 from inbox where id=?',[eid]).fetchone():return eid
     impact=exposure(tickers,sectors,kind) if level>=2 else dict(direct=sorted(tickers),indirect=[],sectors=sorted(sectors))
-    impact['targets']=[t for t in FOCUS if t in impact['direct']+impact['indirect']]
+    impact['targets']=sorted((set(impact['direct'])|set(impact['indirect']))-{'301398'})
     ttl=timedelta(minutes=20) if kind in ('risk','price') else timedelta(hours=24)
     expires=(dt.astimezone(TZ)+ttl).isoformat()
     version=c.execute('select count(*) from inbox where family=?',[family]).fetchone()[0]+1

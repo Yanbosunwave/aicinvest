@@ -1,7 +1,7 @@
 """Research context, immutable decision records and explicit simulation authority."""
 import secrets,json
 from . import events as ev,workflow,paper
-from .market import FOCUS,now,digest,META
+from .market import FOCUS,now,digest
 from .sessions import session_date
 
 OFF={'mode':'closed','epoch':None}
@@ -31,7 +31,7 @@ def attach(c,snap,trigger):
     snap['signals']=dict(risk=ev.read(c,'risk'),events=[],thesis={})
     for r in c.execute('select kind,level,impact,reason from inbox where level>=3 and expires>? order by level desc,stamp desc limit 6',[now().isoformat()]):
         snap['signals']['events'].append([r['kind'],r['level'],json.loads(r['impact'])['sectors'],r['reason']])
-    for t in FOCUS:
+    for t in ev.CAT:
         row=c.execute('select data from thesis where t=? order by stamp desc limit 1',[t]).fetchone()
         if row:snap['signals']['thesis'][t]=json.loads(row[0])
     if trigger:snap['trigger']=trigger
@@ -76,7 +76,7 @@ def execute(c,forward,out,at,resume):
         except ValueError:pass
         action=v.get('action','DEFER') if signed else 'DEFER'
         research=out.get('research',{})
-        record=dict(market=META[t][0],signed=signed,researchAttempted=research.get('state') not in ('quotes_only','unconfigured'),
+        record=dict(market=ev.CAT[t]['m'],scope=co.get('scope','trade' if t in FOCUS else 'observation'),signed=signed,researchAttempted=research.get('state') not in ('quotes_only','unconfigured'),
             researchState=research.get('state','complete' if signed else 'partial'),current=holding,target=holding+(o['qty'] if o else 0),
             amount=round(abs(o['qty'])*o['px'][t]*o['fx'][t],2) if o else None,order=o['id'] if o else None,
             funding='AI 模拟现金' if o and o['qty']>0 else '卖出回笼' if o else None,

@@ -252,7 +252,6 @@ def context(at):
     if not p or datetime.fromisoformat(p['at'])>at or p['end']!=window(at)[1]:return {}
     evidence={}
     for r in p['rows']:
-        if r['t'] not in FOCUS:continue
         cash=p.get('cash',{}).get(r['t'])
         values={k:round(r[k],2) for k in ('ret','recent','dd','excess')}
         evidence[r['t']]=dict(start=p['start'],end=p['end'],panel=p['id'],prices=values,

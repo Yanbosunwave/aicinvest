@@ -1,7 +1,7 @@
 """Read-only operating view. No synthetic status or extrapolated spend."""
 import json
 from datetime import datetime
-from . import workflow,events as ev,paper,investment,bulletin,adapters
+from . import workflow,events as ev,paper,investment,bulletin,adapters,mandate
 from .market import TZ
 
 ROLES=[
@@ -31,6 +31,7 @@ def review_state(row,filled=frozenset()):
     voices=record.get('voices',[])
     if record['signed']:
         if row['action']=='DEFER':return '证据不足'
+        if record.get('scope')=='observation' and row['action'] in ('WATCH','AVOID'):return '全池分层观察'
         if row['action'] in ('HOLD','WATCH','AVOID'):return '投委会主动不交易'
         if record.get('order') in filled:return '已模拟成交'
         return '已签核待开盘' if record.get('order') else '证据不足'
@@ -72,8 +73,12 @@ def departments(c,at,state):
             from calls join spend on uid=spend.rowid where department=? and month=? group by model""",(code,at.strftime('%Y-%m')))]
         posts=[f'A{index+n:02d} '+role for n,role in enumerate(roles.split())]
         index+=len(posts)
+        logic=mandate.DEPARTMENTS[i]
+        details=[dict(code=code,name=role,rule=rule) for code,role,rule in logic['posts']]
         result.append(dict(code=code,name=name,posts=posts,skills=skills,flow=flow,failure=failure,
-            status=status,last=last,calls=calls,task=current['title'] if current else None,kpi=kpi,count=count))
+            principle=logic['principle'],inputs=logic['inputs'],steps=logic['steps'],output=logic['output'],
+            stop=logic['stop'],postDetails=details,status=status,last=last,calls=calls,
+            task=current['title'] if current else None,kpi=kpi,count=count))
     return result
 
 
@@ -115,7 +120,11 @@ def view(c,at,day='',event='',ticker=''):
     total=sum(x['record']['signed'] for x in today)
     research_count=sum(attempted(x) for x in today)
     provisional=bulletin.build(c,last['cutoff'] if last else start,at.isoformat())[0]
-    return dict(reviewCount=total,researchCount=research_count,heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
+    live=ev.read(c,'live',{})
+    previous=ev.read(c,'last_review',{})
+    companies=live.get('companies') or previous.get('companies',[])
+    observation=(live if live.get('companies') else previous).get('observation') or mandate.coverage(live.get('snap',{}),companies)
+    return dict(reviewCount=total,researchCount=research_count,observation=observation,heartbeat=heartbeat,active=bool(heartbeat and (at-datetime.fromisoformat(heartbeat)).total_seconds()<150),
         lastSuccess=ev.read(c,'last_success'),authority=ev.read(c,'authority',investment.OFF),
         sources=sources,today=str(at.date()),brief=decode(last,'detail') if last else None,preview=provisional,
         days=[r[0] for r in c.execute('select day from daily order by day desc')],

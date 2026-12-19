@@ -63,8 +63,8 @@ def enrich(snap):
         items=list(pool.map(download,FOCUS))
     snap['fx']={t:rates for t,rates,_ in items}
     snap['bars']={t:bars for t,_,bars in items}
-    from .filings import fetch
+    from .filings import fetch,supplement
     from .market import now
-    snap['filings']=fetch()
+    snap['filings']=supplement(fetch(),now())
     snap['at']=now().isoformat(timespec='seconds')
     return snap

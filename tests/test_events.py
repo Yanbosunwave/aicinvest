@@ -1,7 +1,7 @@
-import pytest
+import pytest,json
 from datetime import datetime,timedelta
-from src import agents,events as ev,monitor as m,workflow,adapters
-from src.market import TZ
+from src import agents,events as ev,monitor as m,workflow,adapters,market,mandate,audit
+from src.market import TZ,FOCUS
 from contextlib import closing
 
 AT=datetime(2026,12,17,10,30,tzinfo=TZ)
@@ -77,3 +77,26 @@ def test_interruption(c,monkeypatch):
     assert c.execute('select count(*) from spend').fetchone()[0]==0
     assert m.interval('market','A',AT)==180
     assert m.interval('market','US',AT.replace(day=25,hour=23))==3600
+
+
+def test_tiered_universe_and_observation_response(c):
+    snap=market.scan('demo')
+    snap['mode']='live'
+    snap['filings']={r['t']:dict(current=True) for r in snap['rows']}
+    snap['valuation']={r['t']:{} for r in snap['rows']}
+    snap['quarter']={r['t']:{} for r in snap['rows']}
+    chosen=mandate.selected(snap)
+    assert len(chosen)==8
+    assert {mandate.CATALOG[t]['sector'] for t in chosen}==set(market.SECTORS)
+    view=mandate.coverage(snap,[dict(t=t) for t in chosen])
+    assert (view['codes'],view['companies'],view['quoted'],view['committee'])==(147,146,24,8)
+    assert view['tradePool']==FOCUS and view['local']==16
+    snap['trigger']=dict(targets=['MSFT'],direct=['MSFT'],indirect=[])
+    assert mandate.selected(snap)==['MSFT']
+    vote=dict(ticker='AMD',action='WATCH',lots=0,sleeve='卫星',reason='观察',horizon='长期',
+              risk='风险',invalidate='失效',watch='现金流')
+    assert audit.valid('investment-debate',json.dumps(vote),dict(stock='AMD',scope='observation'))
+    assert not audit.valid('investment-debate',json.dumps(dict(vote,action='BUY',lots=1)),dict(stock='AMD',scope='observation'))
+    eid=ev.ingest(c,item(title='AMD quarterly results',tickers=['AMD']),AT)
+    row=ev.claim(c,'local',AT)
+    assert row['id']==eid and 'AMD' in row['impact']['targets']

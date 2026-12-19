@@ -51,5 +51,6 @@ def valid(skill,output,data):
     v=json.loads(output)
     if not isinstance(v,dict) or v.get('ticker')!=data['stock'] or not isinstance(v.get('reason'),str) or not v['reason'].strip():return False
     if skill=='risk-control':return type(v.get('approved')) is bool
+    if data.get('scope')=='observation' and (v.get('action') not in ('WATCH','AVOID','DEFER') or v.get('lots')!=0):return False
     return (v.get('action') in ACTIONS and type(v.get('lots')) is int and v.get('sleeve') in ('核心','卫星')
             and all(isinstance(v.get(k),str) and v[k].strip() for k in ('horizon','risk','invalidate','watch')))

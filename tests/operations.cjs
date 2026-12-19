@@ -9,6 +9,13 @@ try{
  await p.getByRole('button',{name:/市场监测/}).click()
  await p.locator('.org').waitFor()
  if(await p.locator('.org>div').count()!==8)throw Error('departments')
+ await p.locator('.observation').waitFor()
+ if(await p.locator('.sector-review>div').count()!==8)throw Error('observation sectors')
+ const logic=p.locator('.department-logic')
+ if(await logic.count()!==8)throw Error('department logic')
+ await logic.nth(2).locator('summary').click()
+ if(await logic.nth(2).locator('.postlogic>div').count()!==4)throw Error('research posts')
+ await logic.nth(2).getByText(/五年 FCFF/).first().waitFor()
  await p.screenshot({path:'.state/monitor.png'})
  if(await p.locator('.oplist summary').count()){
   await p.locator('.oplist summary').first().click()

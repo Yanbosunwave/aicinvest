@@ -30,8 +30,9 @@ def test_independent_context(tmp_path,monkeypatch):
     monkeypatch.setattr(agents,'invoke',worker)
     snap=market.scan('demo')
     snap['mode']='live'
-    assert all(len(c['voices'])==5 for c in agents.research(snap))
-    assert len(calls)==15
+    companies=agents.research(snap)
+    assert len(companies)==8 and all(len(c['voices'])==5 for c in companies)
+    assert len(calls)==40
 def test_evo():
     # Baseline rejected the input on a single provider failure. Regressions must not duplicate good rows.
     from src import market,history,universe

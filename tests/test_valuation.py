@@ -23,6 +23,8 @@ def test_equity_bridge_reinvestment_and_margin():
     result=evaluate(series())
     b=result['base']
     assert b['bridge']==8
+    assert b['nopat']==24 and b['investedCapital']==110
+    assert b['roicTTM']==pytest.approx(24/110) and b['economicProfit']==13
     assert b['intensity']==pytest.approx(.6*7/120+.4*7/100)
     low,mid,high=result['scenarios']
     assert 0<low['value']<mid['value']<high['value']

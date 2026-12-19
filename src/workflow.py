@@ -88,6 +88,7 @@ def thesis(c,t,at,event,pack,q,files):
     seed=ev.CAT[t]
     forecast=(r.get('earnings') or [None])[0]
     factors=dict(value=r.get('mos'),growth=facts.get('revenueYoY'),quality=facts.get('margin'),
+                 roic=b.get('roicTTM'),economicProfit=b.get('economicProfit'),
                  momentum=quote.get('recent'),risk=quote.get('dd'),relative=quote.get('excess'))
     error=None
     for prev in c.execute('select data from thesis where t=? order by stamp desc limit 30',[t]):

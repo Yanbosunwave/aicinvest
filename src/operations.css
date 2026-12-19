@@ -16,6 +16,18 @@
 .ops .sourcegrid>div,.ops .trail,.ops .orgline{background:var(--panel);border:1px solid var(--edge);padding:14px;border-radius:9px}
 .ops .sourcegrid small{display:block;line-height:1.9}
 .ops .orgline{margin:14px 0;color:var(--accent);font-weight:600}
+.ops .observation{border-left:4px solid var(--accent);padding:16px 20px;background:var(--panel)}
+.ops .sector-review{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);margin:14px 0}
+.ops .sector-review>div{display:flex;flex-direction:column;gap:7px;background:var(--surface);padding:12px;min-width:0}
+.ops .sector-review small{color:var(--muted)}
+.ops .sector-review b{font-size:12px}
+.ops .department-logic>p,.ops .department-logic>li{line-height:1.8}
+.ops .department-logic ol{padding-left:22px}
+.ops .department-logic>small{display:block;line-height:1.8}
+.ops .postlogic{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px;margin:14px 0}
+.ops .postlogic>div{border-top:2px solid var(--accent);padding-top:9px}
+.ops .postlogic p{margin:6px 0;line-height:1.75}
+.ops .logic-stop{border-left:3px solid var(--rise);padding-left:10px}
 .ops .oplist{max-height:470px;overflow-y:auto}
 .ops .auto button{margin:0 12px 5px 0}
 .ops .levels{margin-bottom:10px}

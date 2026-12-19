@@ -3,6 +3,9 @@ from datetime import date
 from src.market import ROOT,FOCUS
 from src.quarter_feed import universe
 from src.profiles import financials,query
+from src.filings import summary
+from src.market import TZ
+from datetime import datetime
 
 def test_coverage_including_dual_listing():
     seeds=json.loads((ROOT/'src/catalog.json').read_text(encoding='utf8'))
@@ -44,3 +47,12 @@ def test_hk_currency_and_missing_dates():
     assert result['currency']=='人民币' and result['income']==1 and result['notice'] is None
     assert result['revenueYoY']==42
     assert '00700' in query('00700','HK')
+
+
+def test_observation_financial_summary():
+    item=dict(at='2026-12-19T10:00:00+08:00',source='https://example.org/filing',periods=[dict(
+        start='2026-01-01',end='2026-09-30',label='累计季报',notice='2026-10-28',revenue=2e8,income=5e7,currency='美元')])
+    result=summary('AMD',item,datetime(2026,12,19,tzinfo=TZ))
+    assert result['current'] and not result['primary']
+    assert result['period'].startswith('2026-01-01') and '25.00%' in result['calculation']
+    assert '仅供全池观察' in result['verification']

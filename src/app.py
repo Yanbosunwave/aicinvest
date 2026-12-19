@@ -9,7 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel,Field
 from typing import Literal
 import secrets,time,threading,re
-from . import paper,agents,events as ev,investment,credentials,model_settings
+from . import paper,agents,events as ev,investment,credentials,model_settings,mandate
 from .sessions import enrich
 
 app=FastAPI(docs_url=None,redoc_url=None)
@@ -37,7 +37,8 @@ def log(c,a,d):
 
 def summarize(snap):
     rows=snap['rows']
-    return dict(snap=snap,companies=research(snap),backtest=backtest(rows),hash=freeze(snap))
+    companies=research(snap)
+    return dict(snap=snap,companies=companies,observation=mandate.coverage(snap,companies),backtest=backtest(rows),hash=freeze(snap))
 
 def run(mode='live',slot='manual',trigger=None,refresh_only=False):
     assert mode=='live'
@@ -87,10 +88,10 @@ def run(mode='live',slot='manual',trigger=None,refresh_only=False):
             providers=[name for name in HOST if configured(name)]
             if not refresh_only and providers:
                 out=summarize(snap)
-                complete=all(len(co['voices'])==5 for co in out['companies'])
+                complete=bool(out['companies']) and all(len(co['voices'])==5 for co in out['companies'])
                 state='complete' if complete else 'partial' if any(co['voices'] for co in out['companies']) else 'failed'
             else:
-                out=dict(snap=snap,companies=[],backtest=backtest(snap['rows']),hash=freeze(snap))
+                out=dict(snap=snap,companies=[],observation=mandate.coverage(snap,[]),backtest=backtest(snap['rows']),hash=freeze(snap))
                 state='quotes_only' if refresh_only else 'unconfigured'
             out.update(slot=slot,version=revision,research=dict(state=state,at=snap['at'],providers=providers))
             from .brief import write_brief
@@ -103,12 +104,12 @@ def run(mode='live',slot='manual',trigger=None,refresh_only=False):
             write_brief(out)
             freeze(out)
             if any(co['voices'] for co in out['companies']):
-                put(c,'last_review',dict(at=snap['at'],hash=out['hash'],companies=out['companies']))
+                put(c,'last_review',dict(at=snap['at'],hash=out['hash'],companies=out['companies'],observation=out['observation']))
             put(c,'live',out)
             put(c,key,out['hash'])
             put(c,'checkpoint',{})
             n=sum(len(co['voices']) for co in out['companies'])
-            progress='仅行情更新' if state=='quotes_only' else '未配置模型，未发起审议' if state=='unconfigured' else f'模型回复 {n}/15'
+            progress='仅行情更新' if state=='quotes_only' else '未配置模型，未发起审议' if state=='unconfigured' else f"模型回复 {n}/{len(out['companies'])*5}"
             log(c,'完成',f"{slot} · {len(snap['rows'])} 家 · {progress} · "+out['hash'][:12])
             c.commit()
             if slot=='20:30':
@@ -156,7 +157,8 @@ def desk(mode:Literal['demo','live']='live'):
         data=load_view(c,mode)
         previous=read(c,'last_review') if mode=='live' else None
         if data and previous and data.get('research',{}).get('state') in ('quotes_only','unconfigured'):
-            data=dict(data,companies=previous['companies'],research=dict(data['research'],
+            observation=previous.get('observation') or mandate.coverage(data['snap'],previous['companies'])
+            data=dict(data,companies=previous['companies'],observation=observation,research=dict(data['research'],
                 previousAt=previous['at'],previousHash=previous['hash']))
         forward=paper.public(read(c,'paper',paper.empty()),now())
         decisions=read(c,'decisions',{})
@@ -164,11 +166,11 @@ def desk(mode:Literal['demo','live']='live'):
         busy=read(c,'lease',{}).get('until',0)>time.time()
     from .research import CASES
     if data:
-        for comp in data["companies"]:comp.setdefault("filing",CASES[comp["t"]])
+        for comp in data["companies"]:comp.setdefault("filing",CASES.get(comp["t"]))
     books=replay(decisions)
     for b in books.values():b.update(attribution(b))
     return dict(nonce=nonce,modelSettings=credentials.status(),data=data,canResume=True,previous=previous,paper=forward,health=agents.health(),events=events,busy=busy,topics=links(),sectors=SECTORS,
-                names={t:n for t,(_,n,_) in META.items()},spend=money(),skills=list(SKILLS),
+                names={t:r['n'] for t,r in ev.CAT.items()},spend=money(),skills=list(SKILLS),
                 models=[k for k in HOST if os.getenv(k+'_API_KEY') and os.getenv('AIC_'+k+'_MODEL') and os.getenv('AIC_'+k+'_MAX_CNY_PER_M')],
                 proposals=proposals(),decisions=decisions,books=books)
 

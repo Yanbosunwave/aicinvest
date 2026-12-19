@@ -130,16 +130,18 @@ def scan(mode):
         with ThreadPoolExecutor(3) as pool: results=list(pool.map(batch,PROVIDERS))
         rows=[r for rs,_ in results for r in rs]
         coverage=[c for _,c in results]
+        from .universe import supplementary
+        extras,_=supplementary()
+        rows=combine(rows,extras)
         if any(c["hits"]==0 for c in coverage):
             from .history import sample
-            from .universe import supplementary
-            extras,count=supplementary()
-            backup=combine(sample(),extras)
+            backup=sample()
             for c in coverage:
                 if not c["hits"]:
                     found=[r for r in backup if r["m"]==c["m"]]
-                    rows.extend(found)
-                    c.update(hits=len(found),error=c["error"]+" · 备用名单")
+                    rows=combine(rows,found)
+                    c["error"]+=' · 备用名单'
+        for c in coverage:c['hits']=sum(r['m']==c['m'] for r in rows)
     if mode=='live':
         rows=current_rows(rows,coverage,now())
     medians={m:statistics.median(a['ch'] for a in rows if a['m']==m) for m in {r['m'] for r in rows}}
@@ -149,7 +151,7 @@ def scan(mode):
         r["attention"]=round(abs(r["relative"])+min(5,r["vol"] or 0),2)
     rows.sort(key=lambda r:-r["attention"])
     for i,r in enumerate(rows):
-        r["pool"]="深研" if r["t"] in FOCUS else "观察" if i<80 else "池外"
+        r["pool"]="授权" if r["t"] in FOCUS else "观察"
     return {"rows":rows,"coverage":coverage,"mode":mode,"at":now().isoformat(timespec="seconds")}
 
 def links():

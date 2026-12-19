@@ -4,6 +4,7 @@ from datetime import date
 import math,requests
 from .market import FOCUS,now
 from .research import CASES
+from .mandate import CATALOG
 
 SEC='https://data.sec.gov/api/xbrl/companyfacts/CIK0001045810.json'
 def raw(url):
@@ -54,6 +55,38 @@ def latest(t):
                 facts='SEC 0001045810-26-000101，季度收入 115,844 百万美元，净利润 65,287 百万美元，摊薄每股收益 2.70 美元。',
                 calculation='本轮未能刷新 SEC，不进入新增风险决策。',bull='留意产品结构与需求。',bear='不能用单季盈利替代长期现金流。')
         return dict(CASES[t],current=False)
+
+def summary(t,item,at):
+    latest=item['periods'][0]
+    revenue,income=latest.get('revenue'),latest.get('income')
+    unit=latest.get('currency') or '币种待核'
+    facts=[]
+    if revenue is not None:facts.append(f"营收 {revenue/1e8:,.2f} 亿{unit}")
+    if income is not None:facts.append(f"归母净利润 {income/1e8:,.2f} 亿{unit}")
+    try:
+        end=date.fromisoformat(latest['end'])
+        retrieved=date.fromisoformat(item['at'][:10])
+        published=date.fromisoformat(latest.get('notice') or item['at'][:10])
+        current=bool(facts) and end<=at.date() and published<=at.date() and (at.date()-end).days<=210 and (at.date()-retrieved).days<=5
+    except (ValueError,TypeError,KeyError):current=False
+    return dict(period=latest['start']+' 至 '+latest['end']+'（'+latest.get('label','财务汇总')+'）',
+        published=latest.get('notice') or item['at'][:10],url=item['source'],facts='；'.join(facts) or '财务汇总缺收入与利润。',
+        calculation=f"归母净利率 {income/revenue:.2%}。" if income is not None and revenue else '净利率待核。',
+        current=current,primary=False,verification='数据商财务汇总，原文待核；仅供全池观察。',
+        bull='结合行业与估值情景核查增长是否转化为自由现金流。',bear='尚未由本流程核对原始财报，且需交叉验证现金流、债务与股本。')
+
+
+def supplement(primary,at):
+    from .profiles import read_files
+    files=(read_files() or {}).get('files',{})
+    result=dict(primary)
+    for t in CATALOG:
+        if t in result:continue
+        result[t]=summary(t,files[t],at) if t in files and files[t].get('periods') else dict(
+            period='缺近期财务汇总',published=None,url='',facts='缺少可核验的近期财务汇总。',calculation='',
+            current=False,primary=False,verification='证据缺口',bull='',bear='先补充财报与现金流证据。')
+    return result
+
 
 def fetch():
     with ThreadPoolExecutor(3) as pool:return dict(zip(FOCUS,pool.map(latest,FOCUS)))

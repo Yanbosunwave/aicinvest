@@ -240,9 +240,11 @@ def analyse(seed, quote, data, profile, rates, cutoff, end):
     capital = bs['TotalEquityGrossMinorityInterest']+debt-cash
     turnover = clip(b['sales']/capital,.4,4) if capital>0 else 4.
     wacc = .10 + (.02 if b['profitable']<3 or b['op']<=0 else 0)
+    nopat = x['OperatingIncome']*(1-b['tax'])
     b.update(factor=bs['factor'],filing=bs.get('filing',False),cashOnly='CashCashEquivalentsAndShortTermInvestments' not in bs,cash=cash,debt=debt,nci=nci,preferred=pref,shares=shares,
              bridge=cash-debt-nci-(pref or 0),fx=fx,adr=adr,perShare=fx*adr/shares,
-             wacc=wacc,roic=.12,turnover=turnover)
+             wacc=wacc,roic=.12,turnover=turnover,nopat=nopat,investedCapital=capital,
+             roicTTM=nopat/capital if capital>0 else None,economicProfit=nopat-wacc*capital)
     # Same-currency ordinary-share basis. No imputation of missing EBITDA or book value.
     capitalization=row['price']/b['perShare']
     row['multiples']={key:round(n/d,3) if d and d>0 else None for key,n,d in [
@@ -378,7 +380,6 @@ def refresh(daily=False):
 
 
 def context(at):
-    from .market import FOCUS
     from .quarter import latest as panel
     p = latest()
     if not p or not 0 <= (at-datetime.fromisoformat(p['at'])).total_seconds() < 86400:
@@ -387,9 +388,10 @@ def context(at):
         return {}
     return {r['t']:dict(asOf=p['end'],snapshot=p['id'],period=r.get('period'),price=r.get('price'),
             currency=r.get('currency'),multiples=r.get('multiples'),forecastUnit=r.get('unit'),forward12=(r.get('earnings') or [None])[0],
+            capitalReturns={k:r.get('base',{}).get(k) for k in ('nopat','investedCapital','roicTTM','wacc','economicProfit')},
             values=[x['value'] for x in r.get('scenarios',[])],decision=r['decision'],reason=r['reason'],
             model='研究假设：五年 FCFF，谨慎、基准、乐观。不得用作签核或交易授权。')
-            for r in p['rows'] if r['t'] in FOCUS}
+            for r in p['rows']}
 
 
 if __name__=='__main__':

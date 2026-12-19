@@ -122,3 +122,16 @@ def test_evidence():
     assert len(set(r['s'] for r in s['rows']))==8
     assert len(agents.research(s))==3
     assert market.digest(s)!=market.digest(dict(s,at='new'))
+
+
+def test_desk_accepts_observation_company():
+    snap=market.scan('demo')
+    companies=[dict(t='AMD',scope='observation',voices=[],filing=dict(current=False,period='测试汇总'))]
+    out=dict(snap=snap,companies=companies,observation=api.mandate.coverage(snap,companies),
+             research=dict(state='partial'),hash='fixture')
+    with closing(api.db()) as c:
+        api.ev.install(c)
+        api.put(c,'live',out)
+    view=api.desk()
+    assert view['data']['companies'][0]['filing']['period']=='测试汇总'
+    assert view['names']['AMD']=='超微半导体'

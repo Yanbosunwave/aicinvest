@@ -48,6 +48,8 @@ def test_fixed_review(c,monkeypatch):
     assert result['reviews'][0]['state']=='已模拟成交'
     assert len(result['departments'])==8
     assert sum(len(s['posts']) for s in result['departments'])==25
+    assert sum(len(s['postDetails']) for s in result['departments'])==25
+    assert all(s['inputs'] and s['steps'] and s['output'] and s['stop'] for s in result['departments'])
     monkeypatch.setenv('AIC_EVENT_CNY','0')
     snap['at']=(stamp+timedelta(minutes=1)).isoformat()
     with patch('httpx.Client.post') as post:

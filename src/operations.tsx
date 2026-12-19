@@ -76,9 +76,17 @@ export function Operations({page,d,action,go,pending}:any){
  <small>间隔 {s.frequency}s　连续失败 {s.failures}<br/>检查 {date(s.checked)}<br/>成功 {date(s.success)}<br/>下次 {date(s.due)}{s.providerTime&&<><br/>供应商 {s.providerTime}</>}</small></div>)}</div></details>
  <details><summary>任务队列 · 最近 {o.jobs.length} 条</summary>{o.jobs.map((j:any)=><Job key={j.event+j.stage} j={j}/>)}</details>
  <h4>今日入库与未过期重大事件 · 按级别筛选</h4><div className="oplist">{activities.map((e:any)=><Event key={e.id} e={e}/>)}{!activities.length&&<small>当前范围内暂无匹配事件</small>}</div></article>
+ <article className="observation"><div className="opshead"><h3>全池分层观察</h3><b>最近五角色 {o.observation.committee} / {o.observation.limit}</b></div>
+ <p>{o.observation.codes} 个证券代码、{o.observation.companies} 家公司　·　有效行情 {o.observation.quoted}　·　本地研究 {o.observation.local}　·　待补行情 {o.observation.pending}</p>
+ <div className="sector-review">{o.observation.sectors.map((s:any)=><div key={s.name}><strong>{s.name}</strong><small>行情 {s.quoted}/{s.total}</small><b>{s.selected?'五角色 · '+s.selected:'本地持续跟踪'}</b></div>)}</div>
+ <small>{o.observation.note}<br/>模拟交易授权池仍为 {o.observation.tradePool.join('、')}。</small></article>
  <article><h3>公司组织架构</h3><div className="orgline">黄彦博 · Founder & CIO　→　AI COO · 规则调度与预算检查</div>
  <div className="sourcegrid org">{o.departments.map((r:any)=><div key={r.code}><div className="opshead"><strong>{r.code}　{r.name}</strong><b>{r.status}</b></div>
  <p>{r.posts.join('　')}</p><small>{r.flow}<br/>{r.task||r.kpi+' '+r.count}<br/>最近成果 {date(r.last)}</small>
+ <details className="department-logic"><summary>完整投资逻辑 · {r.postDetails.length} 个岗位</summary><p>{r.principle}</p>
+ <small>输入　{r.inputs}</small><ol>{r.steps.map((s:string)=><li key={s}>{s}</li>)}</ol>
+ <div className="postlogic">{r.postDetails.map((p:any)=><div key={p.code}><b>{p.code} {p.name}</b><p>{p.rule}</p></div>)}</div>
+ <p><b>交付</b>　{r.output}</p><p className="logic-stop"><b>停止与否决</b>　{r.stop}</p></details>
  <details><summary>工具与成本</summary><p>{r.skills}</p>{r.failure}
  {r.calls.length?r.calls.map((x:any)=><p key={x.model}>{x.model} · 有效 {x.ok}/{x.n} · ¥{x.cost}</p>):<p>本月无新版调用记录</p>}</details></div>)}</div></article>
  </>}
