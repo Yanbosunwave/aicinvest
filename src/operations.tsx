@@ -1,5 +1,6 @@
 import React,{useEffect,useState} from 'react'
 import './operations.css'
+import {RiskPanel} from './Risk'
 
 const date=(s:any)=>s?.slice(0,19).replace('T',' ')||'暂无记录'
 const money=(x:number)=>x==null?'—':x.toLocaleString('zh-CN',{maximumFractionDigits:2})
@@ -91,8 +92,8 @@ export function Operations({page,d,action,go,pending}:any){
  {r.calls.length?r.calls.map((x:any)=><p key={x.model}>{x.model} · 有效 {x.ok}/{x.n} · ¥{x.cost}</p>):<p>本月无新版调用记录</p>}</details></div>)}</div></article>
  </>}
  {page===4&&decisions}
- {page===5&&<article><h3>双账风险 · 最近检查</h3>{o.risk?detail(o.risk):'缺少监测记录'}</article>}
- {page===6&&<>{auto}<article><h3>双账组合 · 人民币</h3>{['AI','CIO'].map(k=><details key={k}><summary>{k}　净值 ¥{money(d.paper.books[k].nav)}　现金 ¥{money(d.paper.books[k].cash)}</summary>{detail(d.paper.books[k].positions)}</details>)}</article>{decisions}</>}
+ {page===5&&<RiskPanel books={d.paper.books} risk={o.risk} names={d.names}/>}
+ {page===6&&<>{auto}<details className="review-history"><summary>查看今日审议轨迹 · {o.reviewCount} 项决策 · {o.researchCount} 条研究</summary>{decisions}</details></>}
  {page===7&&<><article><h3>组织改进中心 · 待创始人复核</h3>{o.ideas.map((x:string)=><p key={x}>{x}</p>)}
  <details><summary>归因与基准 · 双账本</summary>{detail(o.attribution)}</details>
  <details><summary>同口径盈利预测偏差 · {o.errors.length} 条</summary>{detail(o.errors)}</details>

@@ -11,7 +11,7 @@
 
 新电脑先按下方步骤安装依赖、构建前端，再运行 `python launch.py --monitor --port 8766`。新库默认关闭主动模拟。仅当创始人明确授权并通过测试后，才可在模拟交易页启用。Windows 登录任务与手动启动二选一。需要模型时打开 [本机模型配置](http://127.0.0.1:8766/#models)，在同一个服务中配置三家模型。
 
-请先阅读 [组织、数据源、事件处理和 Windows 操作说明](docs/notes/operations.md)、[全池观察与部门投资手册](docs/notes/mandate.md) 与 [分层验证和故障记录](docs/notes/acceptance.md)。本轮补充说明反映最新权限。下方原报告保留当时版本和证据，合成实验依旧独立运行。
+请先阅读 [组织、数据源、事件处理和 Windows 操作说明](docs/notes/operations.md)、[全池观察与部门投资手册](docs/notes/mandate.md)、[正式推出前的法律与投资合规清单](docs/notes/launch-compliance.md) 与 [分层验证和故障记录](docs/notes/acceptance.md)。本轮补充说明反映最新权限。下方原报告保留当时版本和证据，合成实验依旧独立运行。
 
 ## 期末项目入口
 

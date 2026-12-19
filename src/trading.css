@@ -1,0 +1,19 @@
+.trade-guide{border-left:4px solid var(--accent)}
+.trade-guidehead,.order-title{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.trade-guidehead p{max-width:820px;color:var(--muted)}.trade-guidehead>b{color:var(--rise);font:600 13px var(--mono);white-space:nowrap}
+.trade-paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--edge);border:1px solid var(--edge);margin:16px 0}
+.trade-paths>div{background:var(--surface);padding:16px;min-width:0}
+.trade-paths span{font:600 12px var(--mono);color:var(--accent)}.trade-paths h4{margin:5px 0 8px;font-size:16px}
+.trade-paths ol{padding-left:20px;margin:0}.trade-paths li{padding:3px 0;line-height:1.65;color:var(--muted)}
+.real-money-note{border-left:3px solid var(--rise);padding-left:12px;font-weight:600}
+.launch-compliance{margin-top:14px;border-top:1px solid var(--edge);padding-top:8px}.launch-compliance summary{cursor:pointer;color:var(--accent);font-weight:600}
+.launch-compliance li{margin:6px 0}.compliance-links{display:flex;gap:18px;flex-wrap:wrap}
+.order-card{border-top:3px solid var(--accent)}.order-title>div>small{font-family:var(--mono)}.order-title h3{margin-top:3px}.order-title>b{font:600 15px var(--mono);color:var(--accent)}
+.order-times{display:flex;gap:8px 22px;flex-wrap:wrap;font:12px var(--mono);color:var(--muted);margin:10px 0}
+.order-accounts{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--edge);border:1px solid var(--edge);margin:14px 0}
+.order-account{padding:13px;background:var(--panel)}.order-account>b{display:block;margin:4px 0;color:var(--fg);font-size:15px}.order-account p{font-size:13px;margin:4px 0;color:var(--muted)}
+.approval-form{display:block;border-top:1px solid var(--edge);padding-top:12px}.approval-form label{display:block;font-weight:600;max-width:300px}.approval-form input{display:block;width:100%;margin:5px 0 10px;font-family:var(--mono)}
+.approval-form>small{display:block;margin-top:8px;line-height:1.7}.approval-form button{margin-left:0}
+.fill-ledger table{min-width:850px}.fill-ledger td:nth-child(4){color:var(--accent)}
+@media(max-width:850px){.trade-paths{grid-template-columns:1fr}.order-accounts{grid-template-columns:1fr}.trade-paths>div{padding:13px}}
+@media print{.launch-compliance{display:block}.trade-guide{break-inside:avoid}}
