@@ -5,6 +5,7 @@ const graphs=require('../src/chains.json')
  const b=await chromium.launch({channel:'msedge',headless:true})
  try{
  const p=await b.newPage({viewport:{width:1440,height:960},hasTouch:true})
+ await p.addInitScript(()=>localStorage.setItem('aic-lang','zh'))
  p.setDefaultTimeout(12000)
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
  const base=process.env.AIC_TEST_URL||'http://127.0.0.1:8766/'

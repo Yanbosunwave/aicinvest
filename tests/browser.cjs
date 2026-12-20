@@ -8,10 +8,19 @@ page.on('pageerror',e=>{console.error(e);process.exitCode=1})
 await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766/')
 await page.waitForSelector('article')
 await page.locator('.legal-disclaimer').waitFor()
-if(!(await page.locator('.legal-disclaimer').innerText()).includes('不构成证券投资咨询'))throw Error('legal disclaimer')
+if(await page.locator('h1').innerText()!=='Investment Dashboard')throw Error('English default')
+if(!(await page.locator('.legal-disclaimer').innerText()).includes('investment research and paper trading only'))throw Error('English legal disclaimer')
 await page.waitForTimeout(800)
 if(await page.locator('nav button').count()!==12)throw Error('unexpected number of nav links')
+await page.getByRole('button',{name:'Agent Operations'}).waitFor()
+await page.screenshot({path:'.state/home-en.png'})
+await page.getByRole('button',{name:'切换为中文'}).click()
 await page.getByRole('button',{name:'Agent 管理'}).waitFor()
+await page.reload()
+await page.locator('.legal-disclaimer').waitFor()
+if(await page.locator('h1').innerText()!=='投资驾驶舱')throw Error('Chinese persistence')
+if(!(await page.locator('.legal-disclaimer').innerText()).includes('不构成证券投资咨询'))throw Error('legal disclaimer')
+if(await page.evaluate(()=>localStorage.getItem('aic-lang'))!=='zh')throw Error('language storage')
 await page.screenshot({path:'.state/home.png'})
 await page.getByRole('button',{name:'切换浅色'}).click()
 await page.waitForTimeout(400)
@@ -76,5 +85,22 @@ for(const width of [375,768,1024,1366]){
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2))throw Error('overflow '+width+' / '+i)
  }
 }
+await page.getByRole('button',{name:'Switch to English'}).click()
+if(await page.evaluate(()=>document.documentElement.lang)!=='en')throw Error('English language attribute')
+const englishTitles=['Investment Dashboard','Tech Radar','Industry Research','Company Profiles','Industry Maps','Research Library','Investment Committee','Risk Management','Paper Trading','Investment Review','Valuation & Earnings','Agent Operations']
+for(const width of [390,768,1024,1366]){
+ await page.setViewportSize({width,height:900})
+ for(let i=0;i<12;i++){
+  await page.locator('nav button').nth(i).click()
+  if(await page.locator('h1').innerText()!==englishTitles[i])throw Error('English title '+i)
+  if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2))throw Error('English overflow '+width+' / '+i)
+  if(width===390&&i===0)await page.screenshot({path:'.state/mobile-en.png',fullPage:true})
+  if(width===1366&&i===0)await page.screenshot({path:'.state/desktop-en.png',fullPage:true})
+ }
+}
+await page.locator('nav button').first().click()
+await page.reload()
+await page.getByRole('button',{name:'Agent Operations'}).waitFor()
+if(await page.evaluate(()=>localStorage.getItem('aic-lang'))!=='en')throw Error('English persistence')
 }finally{await browser.close()}
 })()

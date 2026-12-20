@@ -3,6 +3,7 @@ const {chromium}=require('../.state/browser/node_modules/playwright-core')
 const b=await chromium.launch({channel:'msedge',headless:true})
 try{
  const p=await b.newPage({viewport:{width:1440,height:980}})
+ await p.addInitScript(()=>localStorage.setItem('aic-lang','zh'))
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
  await p.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766')
  await p.locator('.dispatch > details > summary').click()
@@ -42,6 +43,7 @@ try{
   }
  }
  const fixture=await b.newPage({viewport:{width:1280,height:900}})
+ await fixture.addInitScript(()=>localStorage.setItem('aic-lang','zh'))
  await fixture.route('**/api/desk?mode=live',async route=>{
   const response=await route.fetch(),data=await response.json()
   const base={sleeve:'核心',created:'2026-12-19T10:00:00+08:00',due:'2026-12-20T09:30:00+08:00',source:'browser-fixture',reason:'浏览器显示样例',epoch:'fixture'}

@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react'
 import {createPortal} from 'react-dom'
 import './quote.css'
+import {useI18n} from './i18n'
 
 export type Bar=[string,number]
 type Mark={index:number,x:number,y:number}
@@ -48,8 +49,9 @@ function usePointer(length:number){
 }
 
 function Bubble({point,day,price,label,currency,note}:{point:Mark,day:string,price:number,label:string,currency:string,note?:string}){
+ const {lang,t}=useI18n()
  return createPortal(<div className="quoteBubble" role="tooltip" style={{left:Math.max(8,Math.min(window.innerWidth-238,point.x-115)),top:Math.max(4,point.y)}}>
- <div><time>{day||'日期待核'}</time><span>{label}</span></div><b>{number(price)} <small>{unit[currency]||currency}</small></b>
+ <div><time>{day||(lang==='zh'?'日期待核':'Date unverified')}</time><span>{label}</span></div><b>{number(price)} <small>{t(unit[currency])||currency}</small></b>
  {note&&<div>{note}</div>}</div>,document.body)
 }
 
@@ -61,6 +63,7 @@ export function Price({day,price,code,currency,note,children}:{day:string,price:
 }
 
 export function PriceTrace({a,b,label,code,market,mini=false}:{a:Bar[],b?:Bar[],label?:string,code:string,market:string,mini?:boolean}){
+ const {lang}=useI18n(),zh=lang==='zh'
  const {point,events}=usePointer(a.length)
  if(!a.length)return null
  const series=b?[a,b].map(xs=>xs.map(v=>100*(v[1]/xs[0][1]-1))):[a.map(v=>v[1])]
@@ -69,7 +72,7 @@ export function PriceTrace({a,b,label,code,market,mini=false}:{a:Bar[],b?:Bar[],
  const width=mini?100:580
  const x=(i:number)=>width*i/Math.max(1,a.length-1)
  const idx=point?Math.min(a.length-1,point.index):0
- return <><svg className="quoteTrace" role={mini?'img':'slider'} aria-label={mini?'历史价格走势':'个股和'+label+'累计涨跌走势，左右键逐日查看'}
+ return <><svg className="quoteTrace" role={mini?'img':'slider'} aria-label={mini?(zh?'历史价格走势':'Historical price trend'):(zh?'个股和'+label+'累计涨跌走势，左右键逐日查看':'Cumulative stock and '+label+' returns; use left and right arrows to inspect each day')}
  tabIndex={mini?undefined:0} aria-valuemin={mini?undefined:1} aria-valuemax={mini?undefined:a.length} aria-valuenow={mini?undefined:point?idx+1:a.length}
  aria-valuetext={mini?undefined:a[point?idx:a.length-1].join(' ')} {...events}
  width={mini?94:undefined} height={mini?28:undefined} viewBox={mini?'0 0 100 28':'0 0 580 102'} preserveAspectRatio="none">
@@ -79,5 +82,5 @@ export function PriceTrace({a,b,label,code,market,mini=false}:{a:Bar[],b?:Bar[],
  {series.map((s,i)=><circle key={i} cx={x(idx)} cy={y(s[idx])} r={mini?2.6:4} stroke="var(--surface)" fill={i?'var(--muted)':'var(--accent)'} strokeWidth={1.5}/>)}</g>}
  </svg>
  {point&&<Bubble point={point} day={a[idx][0]} price={a[idx][1]} label={code} currency={market}
- note={b?'区间 '+series[0][idx].toFixed(2)+'% · '+label+' '+series[1][idx].toFixed(2)+'%':'历史行情'}/>}</>
+ note={b?(zh?'区间 ':'Period ')+series[0][idx].toFixed(2)+'% · '+label+' '+series[1][idx].toFixed(2)+'%':(zh?'历史行情':'Historical prices')}/>}</>
 }

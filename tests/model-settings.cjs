@@ -3,6 +3,7 @@ const {chromium}=require('../.state/browser/node_modules/playwright-core')
  const browser=await chromium.launch({channel:'msedge',headless:true})
  try{
  const p=await browser.newPage()
+ await p.addInitScript(()=>localStorage.setItem('aic-lang','zh'))
  await p.goto('http://127.0.0.1:8766/#models')
  await p.waitForSelector('#models')
  if(await p.locator('#models input[type=password]').count()!==3)throw Error('inputs')

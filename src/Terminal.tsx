@@ -1,4 +1,5 @@
 import React from 'react'
+import {useI18n} from './i18n'
 
 const marks={
  desk:'M3 3h7v9H3zM14 3h7v5h-7zM3 16h7v5H3zM14 12h7v9h-7z',
@@ -27,6 +28,7 @@ const order=[0,1,2,3,10,11,4,5,6,7,9,8]
 const navMarks=['desk','radar','network','building','team','shield','trade','chart','chip','bars','network','calendar']
 const groups={0:'市场研究',4:'决策与执行',8:'系统',9:'估值研究'}
 export function Sidebar({titles,go,page,d}:any){
+ const {lang,t}=useI18n()
  React.useEffect(()=>{
   const wrap=document.querySelector<HTMLElement>('nav .navitems')
   const el=wrap?.querySelector<HTMLElement>('[aria-current=page]')
@@ -37,17 +39,17 @@ export function Sidebar({titles,go,page,d}:any){
   if(b.left<p.left)wrap.scrollLeft+=b.left-p.left-6
   if(b.right>p.right)wrap.scrollLeft+=b.right-p.right+6
  },[page])
- return <nav aria-label="工作台导航"><div className="identity">
+ return <nav aria-label={t('工作台导航')}><div className="identity">
  <svg viewBox="0 0 42 42" width="39" height="39" fill="none" aria-hidden="true">
  <path d="M2 36L19 4h6l-17 32Z" fill="#5eedee"/><path d="M12 36L27 8l13 28h-7L26.5 21 19 36Z" fill="#599cff"/>
  <path d="M17 29h17l-3-6H20Z" fill="#e0fcff"/></svg>
- <div><b>智研资本</b><small>AIC INVEST</small></div></div>
+ <div><b>{t('智研资本')}</b><small>{lang==='zh'?'AIC INVEST':'RESEARCH TERMINAL'}</small></div></div>
  <div className="navitems">{order.map(i=><React.Fragment key={i}>
- {groups[i]&&<small className="group">{groups[i]}</small>}
- <button aria-current={page==i?'page':undefined} className={page===i?'on':''} onClick={()=>go(i)}><Icon name={navMarks[i]}/>{titles[i]}{i===8&&<i className="beacon"/>}</button>
+ {groups[i]&&<small className="group">{t(groups[i])}</small>}
+ <button aria-current={page==i?'page':undefined} className={page===i?'on':''} onClick={()=>go(i)}><Icon name={navMarks[i]}/>{t(titles[i])}{i===8&&<i className="beacon"/>}</button>
  </React.Fragment>)}</div>
- <footer><div className="sys"><Icon name="chip"/>模型配置　{d.models.length}/3</div>
- <div className="profile"><div>黄</div><div><b>黄彦博</b><small>基金经理　·　CIO</small></div></div></footer></nav>
+ <footer><div className="sys"><Icon name="chip"/>{t('模型配置')}　{d.models.length}/3</div>
+ <div className="profile"><div>{lang==='zh'?'黄':'YH'}</div><div><b>{lang==='zh'?'黄彦博':'Yanbo Huang'}</b><small>{t('基金经理')}　·　CIO</small></div></div></footer></nav>
 }
 export const Field=React.memo(function Field(){
  // Decorative contour surface, independent of the actual price series.

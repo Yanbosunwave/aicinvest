@@ -1,169 +1,119 @@
-# 智研资本 · AIC Invest
+# AIC Invest
 
-黄彦博　EMF27E032　复旦大学 AI Coding in Finance 个人期末项目
-仓库 https://github.com/Yanbosunwave/aicinvest
+**Yanbo Huang · EMF27E032 · Fudan University · AI Coding in Finance · Individual final project**
 
-基金经理每天要判断三地科技公司中，哪些变化需要调查，哪些证据足以支持调仓。工作台用公开行情缩小研究范围，用公司原始披露检验投资假设，再让基金经理在独立演练中比较 AI 提案与自己的选择。只供研究与模拟，未接入券商。
+Repository: https://github.com/Yanbosunwave/aicinvest
 
-## 新版运行入口
+AIC Invest is a local research and paper-trading workspace for technology companies listed in mainland China, Hong Kong, and the United States. It combines public market data, issuer disclosures, valuation, configurable model reviews, risk checks, and separate AI and CIO paper ledgers.
 
-在本机打开 [智研资本监控工作台](http://127.0.0.1:8766/)。首页查看每日简报，「Agent 管理」查看市场监测、原始证据、任务队列和八个部门。「模拟交易」可以一键暂停或恢复 AI 模拟账户，人工账户保留逐笔决定权。「投资复盘」查看观点历史、成本、预测误差和留出检验。
+The workspace covers 147 tickers and 146 companies. Eight departments and 25 logical roles document the investment workflow, including moat, capital allocation, owner earnings, FCFF, ROIC, economic profit, and margin of safety. The system has no broker connection and does not place live trades.
 
-新电脑先按下方步骤安装依赖、构建前端，再运行 `python launch.py --monitor --port 8766`。新库默认关闭主动模拟。仅当创始人明确授权并通过测试后，才可在模拟交易页启用。Windows 登录任务与手动启动二选一。需要模型时打开 [本机模型配置](http://127.0.0.1:8766/#models)，在同一个服务中配置三家模型。
+## Language
 
-请先阅读 [组织、数据源、事件处理和 Windows 操作说明](docs/notes/operations.md)、[全池观察与部门投资手册](docs/notes/mandate.md)、[正式推出前的法律与投资合规清单](docs/notes/launch-compliance.md) 与 [分层验证和故障记录](docs/notes/acceptance.md)。本轮补充说明反映最新权限。下方原报告保留当时版本和证据，合成实验依旧独立运行。
+The interface opens in English on first visit. Use **中 / EN** in the top bar to switch languages. The browser saves the choice locally.
 
-## 期末项目入口
+Controls, statuses, valuation labels, risk explanations, and the disclaimer are translated. Filings, article titles, company disclosures, department rules, and model responses remain in their original language.
 
-| 阅读或操作 | 文件和命令 |
-| --- | --- |
-| 先看公司、产品、带注释的团队流程图和复盘实验 | [项目说明 PDF](report/项目说明.pdf) · [HTML 原稿](report/项目说明.html) |
-| 逐项检查输入、输出、知识来源、技能、权限与恢复 | [课程验收指南](docs/notes/course.md) · [开发与核验记录](task.md) |
-| 查看基金经理收到的产品 | [研究简报](report/研究简报.pdf) · [三个月观察](report/三个月观察-20261218.pdf) |
-| 核对合成双账本 | [四种结果](output/tables/合成复盘.csv) · 安装依赖后运行 `python -m src.course_case` |
+## Run locally
 
-解压后请进入含本文件的 aicinvest 文件夹。保留隐藏的 .git 目录，用 `git log --all --oneline` 查阅完整历史。上述 PDF、HTML、CSV 和提交历史可离线阅读。合成实验不调用付费接口。复现公开市场数据需要联网，研究报告按各自日期存档。
+Use Python 3.12 and Node.js 24 in Windows PowerShell:
 
-## 三个月观察与晨读
-
-[12 月 18 日晨读 PDF](report/三个月观察-20261218.pdf)　[带来源链接的网页](report/三个月观察-20261218.html)　[方法、样本与复算](docs/notes/quarter.md)
-
-在「实测行情」的「行业研究」里切换三个月、近 20 日、当地基准差和最大回撤。点行业筛选证券，展开公司现金流看季报、年报和假设。输入「扩展池」可以单看基础名单以外的标的。新版助理支持「机器人三个月」「NVDA 自由现金流」等本地问法。这批历史数据与实时投票和合成演练分开保存。
-
-装好依赖后，在项目目录运行 `python -m src.quarter` 即可首次取数。若依赖按本机项目方式放在 .state/deps，先在 PowerShell 执行 `$env:PYTHONPATH = (Resolve-Path .state/deps).Path`。程序不读模型密钥、不提交审批。注册过的公开行情 Windows 任务使用同一入口定时更新，电脑关机、未登录或行情源延迟时可能缺报。已运行的旧进程可以从 dist 读取图表，新版助理和研究上下文需要重启后端。
-
-## 12 月 18 日 · 如何读一轮研究
-
-首页按市场分别展示最近交易日候选数、中位数和涨跌分布。公司提要可点击，进入投委会查看行业、公司、反方、投委会和独立风控五份结果。点击板块或市场会筛选雷达。市场与行业统计基于实际取得的候选，盘中样本会变化。旧快照只在页面上按各市场最近可见日期筛选，新后端同时核对交易所日历。历史价格折线只显示可用日线，最新报价可能来自另一数据源。
-
-运行新版后，20 分钟内可以按「补齐缺失审议」。仅在代码、角色、配置模型和完整证据一致时复用该版本已缓存的成功意见。补做模型调用会计费，不能用旧版意见给新快照签核。若后端需要更新，重启本项目的 AICInvest-Monitor 后再配置。选择模型后先手动「刷新行情与投研」。有缺失意见时，核对 Agent 管理下的失败类型再补审。
-
-最近一次联调中，三家服务的连通测试成功。正式任务取得 6/15 份意见，公司分析未完成，按规则不出新提案。已提升公司分析的响应上限并收紧正文篇幅，待真实服务复测。此状态取代下文 12 月 17 日的旧版调用记录。
-
-## 12 月 18 日更新
-
-- 登录任务或手动启动只保留一个 8766 服务。旧监控任务的启动参数可通过 .\monitor.ps1 -UpdateExisting 原位更新。此操作只匹配本项目原始免费监控任务。
-- 「Agent 管理」读取各家官方目录，选定账户可用的对话模型并核对最高单价。目录只证明可见。OpenAI 显式指定 HTTPS 代理（可通过 AIC_OPENAI_PROXY 指定 HTTP 代理地址），缺代理时停止请求。DeepSeek 和 Kimi 禁用环境代理直连。保留 TLS 验证，不跟随重定向。
-- 在「Agent管理」逐个点检测，每次仅调用所选模型一次。ok 表示收到未截断的有效正文及用量。失败状态区分 401 鉴权、403 权限、404 模型或路径、429 限流或额度、400 参数、连接失败、超时和截断。未确认的历史预占保留计入当月预算，不表示已经收费。不要把密钥或平台返回原文发到聊天。
-- 完整模拟决策要求三个研究角色、投委会投票和独立复核全部通过。只有合规的结构化意见能生成提案。实测行情模式采用新的人民币双账本，合成演练仍可独立使用。实测提案在模拟交易页批准、缩量或拒绝，未批于下一开盘到期。不会连接真实券商。
-- 价格依据 Yahoo 日线的对应开盘，开盘后 24 小时内等到有效成交量、同一市场日期报价及汇率才记账。只使用开盘时点前可见且不超过 4 天的汇率开盘值，人民币取 1。审批后再次检查持仓和风险。没有有效数据时不替换成合成数值。实测会话的压力测试及收益曲线和合成账本分开。曲线按成功估值次数记录。
-- 模拟约束包括同一标的同一开盘唯一、签核至开盘不超过 18 小时、披露超过 180 天或回退时不新增风险。这些是原型默认值，不是市场规定。交易单位沿用演练设定。撮合不模拟涨跌停排队或盘中流动性，不能作为真实成交证据。交易日历超出已安装库的支持范围时须先更新核验。
-- 公司档案的动态口径与旧版报告不同。中际旭创和中芯国际分别按 300308 与 688981 发行人财报汇总，使用人民币年初至今数据。英伟达按 SEC 10-Q 或 10-K 同一报告期和申报编号匹配营收、净利润及摊薄 EPS。披露日当天不采用。历史回退标签不代表实时确认。
-
-## 12 月 19 日 · 公开刷新与审议分离
-
-- 八个时点的公开任务只更新行情、净值、风险和既有合规订单的撮合，不调用模型，也不新增空意见 `DEFER`。未配置模型时，手动刷新同样只更新公开数据；最近有效研究仍可按原时间查看，并明确标为旧快照。
-- 运营页将仅行情更新、未配置模型、部分研究、证据不足、主动不交易、独立风控否决、待开盘和已成交分开解释。今日决策只统计完整签核，旧版无密钥产生的空记录保留，但不计入研究或决策。
-- 本轮在本机 8766 完成一次真实手动研究，三家公司的行业、公司、反方、投委会和独立风控均为 5/5。Kimi 使用账户目录中的 `kimi-k3.1-pro`，三份公司意见均完整返回。中际旭创为 `WATCH`，中芯国际与英伟达因证据不足为 `DEFER`，没有生成订单。该结果不等于多日无人值守或真实成交验证。
-- 三家密钥已由创始人在本机页面配置并选择 DPAPI 保存，8765 已退出。定时付费研究和窗口外事件研究仍未开启；预算记录是程序估算，实际账单以服务商为准。
-- SEC submissions 持续 403，活跃监控已改用英伟达官方 IR 的 SEC 申报 RSS。旧故障保留并标为已停用；IR 首次取得 8-K、10-Q 两条，按纽约当日 23:59 保守入库并标记原文待核。17 个活跃来源复测时均无故障。未来 8-K 与 10-Q/10-K 一样进入财报复核分级。
-- 创始人已确认全池分层观察。147 个代码、146 家公司继续使用本地行情、财务和估值研究；每轮按八个方向最多选择八家进行五角色审议。观察池只允许 WATCH、AVOID 或 DEFER，模拟交易授权池仍为 300308、00981、NVDA。
-- Agent 管理新增全池覆盖与八部门完整逻辑，逐一写明 25 个岗位的输入、步骤、交付和停止条件。投资方法加入护城河、资本配置、所有者收益、NOPAT、投入资本、ROIC、经济利润和安全边际；详见 [投资手册](docs/notes/mandate.md)。本轮仅做离线实现，未发起八家真实付费审议。
-
-## 启动
-
-在内层仓库根目录打开 Windows PowerShell。使用 Python 3.12 和 Node.js 24，先安装依赖再启动。本机如已完成构建，可直接执行最后一行。
-
-~~~powershell
+```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 npm.cmd ci
 .\node_modules\.bin\vite.cmd build
 .\.venv\Scripts\python.exe launch.py --monitor --port 8766
-~~~
+```
 
-打开 http://127.0.0.1:8766 。首次运行无实测快照时，选择右上角「合成行情」即可离线浏览。点击「刷新三地行情」请求公开数据，失败时保留上次有效记录。Git 提交不含本机缓存或私密配置。查看 report/研究简报.html 可离线阅读实测结果。
+Open http://127.0.0.1:8766/. Select **Synthetic Market** for the offline demonstration. **Live Market** reads saved public-data snapshots; refreshing it requires network access and may use configured paid models.
 
-## 演示路径
+Model research is optional. The public scheduler does not require API keys. Fixed-window paid research requires an explicit `--auto` start, and event-driven paid research has a separate permission boundary.
 
-1. 雷达搜索 NVDA 或「观察」，检查日期和覆盖缺口。实测模式的公司档案可检索 146 家公司，Agent 管理展示全池分层和最近入选的五角色审议。合成模式仅显示演练样本。
-2. 模拟交易页分别批准、改量、拒绝或标记未回复。固定合成输入在 T+1 开盘撮合，以同一条 32 期合成价格路径比较账户。每张演练提案只能处理一次。若需重复演示，可先设置 $env:AIC_HOME 指向新的空目录后重启。
-3. 复盘页比较两条损益曲线和逐股差额。风控页显示持仓同步下跌 20% 的损益。AI 助理可查股票，合成模式可问「组合下跌的压力」。
-4. 查看 Agent 管理中的调用估算和调度日志。实测行情只有在资料、模型、签核及风险检查通过后才生成下一开盘的模拟订单。
+Detailed operating, recovery, and scheduling instructions:
 
-## 本地密钥与成本
+- [Operations and Windows tasks](docs/notes/operations.md)
+- [Investment universe and department mandate](docs/notes/mandate.md)
+- [Launch compliance checklist](docs/notes/launch-compliance.md)
+- [Verification and unresolved limits](docs/notes/acceptance.md)
 
-默认无需密钥。在 8766 本机页面分别填写 OpenAI、DeepSeek、Moonshot 项目密钥，核验时仅请求官方目录。按账号目录选择模型，并按当前账户填写每百万 Token 的最高人民币单价，预留汇率和输出定价缓冲。先设置供应商用量控制。不要在聊天、源码、命令行参数或 Git 中填写密钥。
+## Models and local data
 
-默认密钥只供当前进程使用。勾选加密保存后，Windows DPAPI 按当前用户保护配置，保存在忽略目录 .state/models.dpapi 中。此方式无法防范同一用户身份下运行的恶意软件。「清除 8766 配置」同时清除当前加载的配置和此文件。保存不会发起付费对话，随后刷新和提问可能调用配置的服务。每个模型收到相关行情、问题和已公开信息，审查模型还会收到研究结论。不要提交私人持仓或任何凭据。日志只记录角色、状态和估算金额。应用按预估最高单价控制每月 500 元运行预算，400 元预警。平台实际账单以服务商为准。
+Configure OpenAI, DeepSeek, and Moonshot at http://127.0.0.1:8766/#models. Keys stay in the current process by default. Optional Windows DPAPI storage protects the local configuration for the current Windows user. Never put keys in chat, source files, command-line arguments, or Git.
 
-已配置环境时也可使用 PROVIDER_API_KEY、AIC_PROVIDER_MODEL、AIC_PROVIDER_MAX_CNY_PER_M，PROVIDER 取 OPENAI、DEEPSEEK 或 MOONSHOT。服务端接口要求兼容 Chat Completions。无密钥时仅本地检索。Kimi Code 的 Datasource 插件与 Moonshot API 权限独立。
+The application reserves model usage against a CNY 500 monthly budget and warns at CNY 400. These are local estimates; provider invoices govern actual charges. OpenAI requires the configured HTTPS proxy. DeepSeek and Moonshot connect directly with environment proxies disabled.
 
-## 调度和恢复
+Runtime databases, caches, model configuration, and private records stay under `.state/` and are excluded from Git. Stop the service before backing up this directory.
 
-本机已注册 AICInvest-PublicQuotes。其他 Windows 电脑在北京时间、用户登录、已激活相应 Python 环境下运行 .\schedule.ps1 可注册八个工作日触发器。任务只用公开行情，清除进程中的三家 API Key。关机后由 Windows 尝试补跑最近时点，未登录时不能保证准时。可用 Get-ScheduledTaskInfo -TaskName AICInvest-PublicQuotes 查看状态。Disable-ScheduledTask -TaskName AICInvest-PublicQuotes 可暂停。
+## Checks
 
-仅在已明确授权并停止现有服务后，可运行 python launch.py --monitor --auto --port 8766 启用进程内模型研究。已配置模型时只在工作日 07:35–08:00、20:00–20:30 各执行一次，使用独立任务编号，可能产生费用。请保留 Windows 公开行情任务用于其余时点。服务退出或错过窗口不会补发计费请求。手工采集运行 python launch.py --run manual 。可查看 .state/briefs 下的简报。每日 08:00 和 20:30 是计划触发时刻，报告在采集结束后生成。
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+.\node_modules\.bin\tsc.cmd --noEmit --target ES2022 --jsx react-jsx --module ESNext --moduleResolution bundler --skipLibCheck src/main.tsx
+.\node_modules\.bin\vite.cmd build
+```
 
-同一日程已完成时自动去重。正在工作时控制器保留 20 分钟租约。意外中断后，先确认没有旧采集进程，再用相同时点重跑。有效期内校验代码版本和快照哈希，变化或超期则重新采集。数据库和缓存位于 .state/，停止进程后整体备份，不上传。发生故障先看 Agent 管理和 docs/notes/checks.md。
+With the application running, `node tests/browser.cjs` checks English defaults, Chinese switching, language persistence, core workflows, and responsive layouts. Browser tests require Edge and `playwright-core` under `.state/browser`. Additional scripts cover operations, valuation, profiles, industry maps, and model settings.
 
-## 架构和证据
+## Course deliverables
 
-~~~mermaid
-flowchart TD
-    C[CIO 选定市场与规则] --> O[调度器与 SQLite 检查点]
-    O --> R[科技雷达与产业关系]
-    R --> I[行业研究 / DeepSeek]
-    R --> F[公司研究 / Moonshot]
-    R --> B[价值反方 / OpenAI]
-    I --> J[投委会汇总]
-    F --> J
-    B --> J
-    J --> K[独立风控审查]
-    K -->|缺失、否决或观望| W[保留意见与证据缺口]
-    K -->|同一证券五角色签核| D[Python 校验时效与结构]
-    D -->|仅有效提案| G[实测模拟风控与下一开盘撮合]
-    C -->|人机账户批准、缩量或拒绝| G
-    S[独立合成提案] --> T[独立合成账本与固定价格回放]
-    T --> E
-    G --> A[AI 自主账本]
-    G --> H[人机协作账本]
-    A --> E[复盘与改进建议]
-    H --> E
-    E --> C
-~~~
+| Item | Location |
+| --- | --- |
+| Project overview and annotated workflow | [PDF](report/项目说明.pdf) · [HTML](report/项目说明.html) |
+| Course requirements and acceptance guide | [Course guide](docs/notes/course.md) · [Development record](task.md) |
+| Research outputs | [Research brief](report/研究简报.pdf) · [Three-month review](report/三个月观察-20261218.pdf) |
+| Reproducible synthetic case | [CSV](output/tables/合成复盘.csv) · `python -m src.course_case` |
 
-- task.md 固定授权、职责、工作清单和限制。skills/ 包含 15 个项目 SOP。src/agents.py 定义运行提示、模型分工与成本预占。未接入密钥时不伪造研究回复。
-- src/market.py、feed.py、history.py、universe.py 处理行情和备用名单。相对变化为当日涨跌幅减同市场样本中位数，关注分为相对变化绝对值加最多 5 分的量比加分，量比缺失不加分。优先级仅用于排查。行业标签由种子表或名称匹配，需人工复核。
-- src/research.py 保存三份有日期的披露和 DCF 工具，src/ledger.py 执行确定性模拟风控。演练成本假设为佣金 3、滑点 5、外币兑换 3、卖出另加 5 个基点，不代表实际交易所费率。
-- src/app.py 提供本地 API。GET /api/desk 读快照，POST /api/run 刷新，POST /api/ask 只读问答，POST /api/demo/approve 仅修改演练。写请求使用同源令牌。src/main.tsx 为九页工作台。
-- 若使用上面的虚拟环境，在 PowerShell 运行 `./.venv/Scripts/Activate.ps1` 或将后文的 python 替换为 `./.venv/Scripts/python.exe`。运行 `python -m pytest -q` 验证。可选浏览器测试需要 Edge 和 npm.cmd install --prefix .state/browser playwright-core，启动应用后运行 node tests/browser.cjs。
-- 具体实验、恢复与证据边界见 docs/notes/checks.md。报告以 humanize 进行中文金融文字校订。开发与写作使用 Codex 协助，金融假设、核验与最终决策由作者负责。
+The submission archive is `EMF27E032-aic.zip`. It must include the complete, non-shallow `.git` history. Build it from a clean worktree with `python -m src.package`; the command checks the archive, Git objects, HEAD, references, and secret patterns. Reports, CSV files, and commit history can be reviewed offline. Public-data refreshes require network access.
 
-## 当前边界
+## Project map
 
-全市场覆盖、长期表现、三家模型完整签核和外部金融插件授权仍待验证。旧版曾有九次未确认的 API 请求。八行业共用研究流程，角色由提示及程序划分；首版没有 8 个持续在线的独立行业模型。已接入三地交易日历、公开财务数据及模拟撮合。真实模型签核成交尚无成功样本。季度改进仍需人工审阅。
+- `src/app.py`: local API and same-origin write token.
+- `src/workflow.py`, `monitor.py`: scheduling, checkpoints, review state, and recovery.
+- `src/agents.py`: model roles, prompts, and cost reservations.
+- `src/market.py`, `feed.py`, `history.py`: market data and fallbacks.
+- `src/research.py`, `valuation.py`: disclosures, forecasts, and valuation.
+- `src/paper.py`, `ledger.py`: approvals, paper execution, and accounting.
+- `src/main.tsx`: React workspace; `src/i18n.tsx`: interface language.
+- `skills/`: 15 project procedures; `tests/`: Python and browser checks.
+- `docs/notes/`: methods, evidence boundaries, operations, and acceptance.
 
-## 界面与主题
+## Updates
 
-首次访问使用深色界面。选择右上角太阳图标即可切换浅色，再次访问会保留本机选择。打印使用浅色。市场和行业展示涨跌数、带符号百分比及样本中位数，红涨绿跌。点击公司行可以逐项检查行业、公司、反方、投委会和风控的返回值。公司行的五格显示意见是否返回，不表示赞成票数。页首曲面纹理为装饰，只有公司旁的价格线来自历史行情。
+### 2026-12-20 · Bilingual workspace
 
-界面设计参考 [UI/UX Pro Max](https://skills.sh/nextlevelbuilder/ui-ux-pro-max-skill/ui-ux-pro-max) 的看板、可访问性与响应式建议，结合本地 frontend-design 技能。未安装全局第三方技能或引入远端脚本、字体和追踪服务。
+- Added English as the first-visit default, an in-app Chinese/English switch, and local persistence.
+- Translated navigation, forms, statuses, valuation and risk labels, and the legal disclaimer. Source evidence and model responses remain unchanged.
+- Reworked this README around setup, deliverables, current limits, and release history.
 
-界面预览　[深色](output/figures/night.png) · [浅色](output/figures/day.png) · [手机](output/figures/mobile.png)
+### 2026-12-19 · Operations, full-universe review, and trading controls
 
-桌面截图来自无密钥的临时本地服务，显示已保存的审议记录。左下角的模型配置仅代表截图时的进程。手机截图采用合成演练数据。
+- Consolidated model setup, monitoring, research, and paper trading on port 8766. Port 8765 was retired.
+- Separated free public refreshes from paid research. A manual live-data research round returned 15/15 valid role responses; it produced no orders.
+- Expanded observation to the full universe. Each round may select up to eight companies for five-role review; only 300308, 00981, and NVDA remain eligible for paper-trading proposals.
+- Documented all eight departments and 25 roles. Added moat, owner earnings, capital allocation, NOPAT, invested capital, ROIC, economic profit, and margin-of-safety checks.
+- Reworked dual-ledger risk display and separated AI autonomous paper trading, CIO-approved paper trading, and manual live investing. Buy/sell direction, approvals, next-open timing, and fills are visible.
+- Added the launch compliance checklist and a persistent research/paper-trading disclaimer.
+- Replaced the failing SEC submissions source for NVDA with the issuer's official SEC filing RSS feed. Earlier failures remain in the audit record.
 
-## 公司档案
+### 2026-12-18 · Course archive and research coverage
 
-打开工作台的「公司档案」，可按名称、代码、产品、市场、行业或研究层级查找公司。科技雷达和三个月研究表也可直达档案。中芯国际的 A 股和港股共用一个公司入口，切换证券可以分别看各自的价格、基准和财务口径。
+- Added the course report, annotated workflow, offline synthetic case, and complete-history archive checks.
+- Added company profiles for the full universe, three-month price and financial review, earnings forecasts, FCFF valuation, reverse valuation, and scenario analysis.
+- Added eight industry maps, 48 selectable industry nodes, a research library, public subscriptions, and accessible price-chart inspection.
+- Added the AI COO operating model, event monitoring, department records, persistent dual ledgers, approval controls, and deterministic recovery tests.
 
-基础档案覆盖全池，展示业务、要核实的问题、三个月行情和最近四个可用报告期。四期可能包括年报、累计数或单季数。看增速时要对齐期间，金额和披露日期待核的项目会标记。五角色深研沿用原有三只证券，打开或搜索档案不会调用模型。
+### 2026-12-17 · Initial reproducible baseline
 
-完成项目依赖安装与前端构建后，在项目目录依次执行 `python -m src.quarter` 和 `python launch.py --profiles` 即可更新本机公开数据，无需模型密钥。计划任务也会刷新档案。原始数据与快照在 `.state/profiles/`，不随源码提交。运行中的旧服务如仍显示三家，可用 Ctrl+F5 强制刷新网页。
+- Established the A/HK/US technology universe, research snapshots, local SQLite state, and fallback data handling.
+- Implemented the React workspace, synthetic dual-account replay, deterministic risk checks, DCF tools, model budget reservations, and recovery checkpoints.
+- Recorded data-source failures and incomplete model verification instead of treating connectivity or synthetic results as investment evidence.
 
-## 估值与盈利预测
+## Current limits
 
-实测模式下打开「估值与盈利预测」，或在公司档案中选择「查看估值依据」。本地助理可问“哪些能买”“闪迪估值”“英伟达盈利预测”。先生成三个月行情和公司档案，再运行 `python launch.py --valuation`。该命令不需要 API 密钥。生成的明细 CSV 和公开资料缓存在 .state/valuation/日期/。本地项目使用 .state/deps 安装依赖时，先按上文设置 PYTHONPATH。
+- Real model-driven fills and multi-day unattended operation remain unverified. Synthetic execution is not evidence of live performance.
+- Public feeds may be delayed, incomplete, or unavailable. Fallbacks and unverified fields are labeled; missing values are not replaced with zeros.
+- Full-market coverage, long-term performance, external financial-plugin authorization, and public-launch legal compliance remain open.
+- Real purchases require independent verification and manual execution through the user's own licensed broker. Live fills do not synchronize into the paper ledgers automatically.
 
-[计算说明、来源与适用范围](docs/notes/valuation.md)列出企业自由现金流、三种估值情景、隐含利润率与候选资格。自动计划在公开采集时刷新估值。只有新版后端将合格快照送入后续投研上下文。历史研究与模拟交易分开，估值不直接批准下单。
-
-## 产业链与信息资源
-
-「市场研究」提供八张产业链图谱和一个信息资源库。点选产业环节查看它的用途、相关公司的档案和需要核实的经营指标。图中箭头用于解释环节间的联系，样本公司可能同时出现在多张图中。不能据此认定特定公司之间已签订合同。分类待核的 301398 保留档案，暂不放入图谱。
-
-精选解读按原文发布日期排序，正文概括和研究问题分开。点击标题阅读原文，点环节名称跳转图谱。订阅线索按原始标题关键词归类，支持行业、机构、时间和类别筛选。订阅不保存文章全文，不发送给模型，不自动改动估值。精选解读需要编辑更新。
-
-安装依赖后运行 `python launch.py --resources` 抓取八个公开订阅源。已注册的工作日任务在相距至少五小时的触发时点尝试刷新。上次快照在 .state/resources/latest.json，订阅失败时保留近 90 天记录并标出缺失来源。静态图谱与精选解读可离线使用。源文件见 src/chains.json、src/highlights.json、src/resources.py 和 src/Industry.tsx。
-
-公司档案的三个月图可以用鼠标悬停、手机点按或键盘左右键查看交易日与股价。Home、End 跳到首尾，Esc 收起。驾驶舱的历史小图和股票报价表也支持悬停。图表按数据中的真实交易日取点，表格按各自的快照日期展示，盘中报价与历史收盘可能不同。运行 `node tests/industry.cjs` 检查交互，需准备当期行情、档案、订阅与 README 所列浏览器依赖。
+AIC Invest is for research and paper trading only. AI output may be wrong and is not investment advice, a return promise, or a live trading instruction.

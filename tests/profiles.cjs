@@ -5,6 +5,7 @@ const seed=require('../src/catalog.json')
  const browser=await chromium.launch({channel:'msedge',headless:true})
  try{
   const page=await browser.newPage({viewport:{width:1440,height:960}})
+  await page.addInitScript(()=>localStorage.setItem('aic-lang','zh'))
   page.setDefaultTimeout(7000)
   page.on('pageerror',e=>{console.error(e);process.exitCode=1})
   await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766/')
