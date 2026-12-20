@@ -25,10 +25,10 @@ function Exposure({title,values,nav,names}:any){
  const {lang,t}=useI18n()
  const rows=Object.entries(values||{}).sort((a:any,b:any)=>b[1]-a[1])
  return <details className="risk-exposure"><summary>{title} · {rows.length} {lang==='zh'?'项':'items'}</summary>
- {rows.length?<table><thead><tr><th>{lang==='zh'?'名称':'Name'}</th><th>{lang==='zh'?'市值（人民币）':'Market Value (RMB)'}</th><th>{lang==='zh'?'净值占比':'% of NAV'}</th></tr></thead><tbody>{rows.map(([k,v]:any)=><tr key={k}><td>{names[k]||t(k)||k}<small>{k}</small></td><td>{money(v)}</td><td>{percent(nav?v/nav:null)}</td></tr>)}</tbody></table>:<p>{lang==='zh'?'当前没有持仓敞口。':'No current position exposure.'}</p>}</details>
+ {rows.length?<table><thead><tr><th>{lang==='zh'?'名称':'Name'}</th><th>{lang==='zh'?'市值（人民币）':'Market Value (RMB)'}</th><th>{lang==='zh'?'净值占比':'% of NAV'}</th></tr></thead><tbody>{rows.map(([k,v]:any)=><tr key={k}><td>{t(names[k]||k)}<small>{k}</small></td><td>{money(v)}</td><td>{percent(nav?v/nav:null)}</td></tr>)}</tbody></table>:<p>{lang==='zh'?'当前没有持仓敞口。':'No current position exposure.'}</p>}</details>
 }
 function Book({name,current,observed,names}:any){
- const {lang}=useI18n()
+ const {lang,t}=useI18n()
  const nav=observed?.nav??current.nav
  const stocks=observed?.stocks||Object.fromEntries(Object.entries(current.positions||{}).map(([t,p]:any)=>[t,p.value]))
  const sectors=observed?.sectors||Object.entries(current.positions||{}).reduce((a:any,[_,p]:any)=>{a[p.sector]=(a[p.sector]||0)+p.value;return a},{})
@@ -45,7 +45,7 @@ function Book({name,current,observed,names}:any){
  <RiskRow label={lang==='zh'?'最大行业':'Largest Sector'} value={maximum(sectors,nav)} limit={.35}/>
  <Drawdown value={drawdown}/>
  </tbody></table>
- <div className={issues.length?'risk-issues risk-breach':'risk-issues'}><b>{issues.length?(lang==='zh'?'需要处理':'Action Required'):(lang==='zh'?'已计算指标未发现越限':'No breach in calculated metrics')}</b>{issues.length?<ul>{issues.map((x:string)=><li key={x}>{x}</li>)}</ul>:<p>{lang==='zh'?'核心仓上限 63%，卫星仓上限 27%；完整结果仍以控制器和独立风控为准。':'Core sleeve limit 63%; satellite sleeve limit 27%. The controller and independent risk review govern the complete result.'}</p>}</div>
+ <div className={issues.length?'risk-issues risk-breach':'risk-issues'}><b>{issues.length?(lang==='zh'?'需要处理':'Action Required'):(lang==='zh'?'已计算指标未发现越限':'No breach in calculated metrics')}</b>{issues.length?<ul>{issues.map((x:string)=><li key={x}>{t(x)}</li>)}</ul>:<p>{lang==='zh'?'核心仓上限 63%，卫星仓上限 27%；完整结果仍以控制器和独立风控为准。':'Core sleeve limit 63%; satellite sleeve limit 27%. The controller and independent risk review govern the complete result.'}</p>}</div>
  <div className="risk-scenarios"><div><small>{lang==='zh'?'全部持仓下跌 20%':'All Positions Down 20%'}</small><b>¥ {money(stress)}</b></div><div><small>{lang==='zh'?'外币持仓贬值 5%':'Foreign-currency Positions Down 5%'}</small><b>¥ {money(fxStress)}</b></div></div>
  <Exposure title={lang==='zh'?'单股敞口':'Position Exposure'} values={stocks} nav={nav} names={names}/>
  <Exposure title={lang==='zh'?'行业敞口':'Sector Exposure'} values={sectors} nav={nav} names={{}}/>

@@ -1,7 +1,7 @@
 import {Price} from './Quote'
 import React,{useEffect,useRef,useState} from 'react'
 import './valuation.css'
-import {useI18n} from './i18n'
+import {Language,translateText,useI18n} from './i18n'
 
 const decisions=['可考虑买入','等待','暂不买','资料不足']
 const decisionEn:Record<string,string>={'可考虑买入':'Buy Candidate','等待':'Wait','暂不买':'Do Not Buy','资料不足':'Insufficient Data','偏低':'Below Range','偏高':'Above Range'}
@@ -29,7 +29,7 @@ export function useValuation(){
  return data
 }
 
-export function localValueAnswer(data:any,q:string,lang='zh'){
+export function localValueAnswer(data:any,q:string,lang:Language='zh'){
  const zh=lang==='zh'
  if(!/估值|盈利预测|能买|买入|高估|低估|便宜|贵不贵|值得买|能买吗|DCF|valuation|earnings|buy|overvalued|undervalued|cheap|expensive/i.test(q))return ''
  if(!data||stale(data))return zh?'估值快照缺失或已过期，请先更新。':'The valuation snapshot is missing or stale. Update it first.'
@@ -40,8 +40,8 @@ export function localValueAnswer(data:any,q:string,lang='zh'){
  const tag=/高估|overvalued|expensive/i.test(q)?'偏高':/低估|便宜|undervalued|cheap/i.test(q)?'偏低':''
  const rows=hits.length?hits:pool.filter((x:any)=>tag?x.tag===tag:/不能买|不买|do not buy|don't buy/i.test(q)?x.decision==='暂不买':decisions.slice(0,2).includes(x.decision))
  return [data.end+(zh?' 收盘 · 估值研究，仅供复核。':' close · Valuation research for review only.')+(hits.length?'':summary),
-  ...rows.slice(0,6).map((x:any)=>x.n+' '+x.t+'　'+(zh?x.decision:decisionEn[x.decision])+(zh?'。':'. ')+(x.scenarios?(zh?'收盘 ':'Close ')+money(x.price)+(zh?'，基准 ':'; base ')+money(x.scenarios[1].value)+' '+x.currency+(zh?'。':'. '):'')+
-   (x.earnings?(zh?'首年预测归母 ':'Year 1 forecast net income ')+yi(x.earnings[0].net)+(zh?' 亿 ':'00m ')+x.unit+(zh?'。':'. '):'')+x.reason),
+  ...rows.slice(0,6).map((x:any)=>translateText(x.n,lang)+' '+x.t+'　'+(zh?x.decision:decisionEn[x.decision])+(zh?'。':'. ')+(x.scenarios?(zh?'收盘 ':'Close ')+money(x.price)+(zh?'，基准 ':'; base ')+money(x.scenarios[1].value)+' '+translateText(x.currency,lang)+(zh?'。':'. '):'')+
+   (x.earnings?(zh?'首年预测归母 ':'Year 1 forecast net income ')+yi(x.earnings[0].net)+(zh?' 亿 ':'00m ')+translateText(x.unit,lang)+(zh?'。':'. '):'')+translateText(x.reason,lang)),
   zh?'详见「估值与盈利预测」中的三种情景与数据缺口。':'See Valuation & Earnings for the three scenarios and data gaps.'].join('\n')
 }
 
@@ -53,33 +53,33 @@ function Detail({r,open,day}:{day:string,r:any,open:(t:string)=>void}){
  const scale=Math.max(...marks,1)
  const yf='https://finance.yahoo.com/quote/'+encodeURIComponent(r.symbol)+'/'
  return <article className="vdetail">
- <div className="vrow"><div><small>{r.t}　/　{t(r.sector)}　/　{r.currency}</small><h2>{r.n}　<span>{t(r.decision)}</span></h2></div>
+ <div className="vrow"><div><small>{r.t}　/　{t(r.sector)}　/　{t(r.currency)}</small><h2>{t(r.n)}　<span>{t(r.decision)}</span></h2></div>
  <button className="soft" onClick={()=>open(r.t)}>{zh?'公司档案 ↗':'Company Profile ↗'}</button></div>
- <p className="vrule">{r.reason}</p>
+ <p className="vrule">{t(r.reason)}</p>
  {mid&&<>
- <div className="vrow"><h3>{zh?'每股价值':'Value per Share'}　<small>{r.currency}</small></h3><strong>{zh?'收盘':'Close'} <Price code={r.t} day={day} price={r.price} currency={r.m}>{money(r.price)}</Price></strong></div>
+ <div className="vrow"><h3>{zh?'每股价值':'Value per Share'}　<small>{t(r.currency)}</small></h3><strong>{zh?'收盘':'Close'} <Price code={r.t} day={day} price={r.price} currency={r.m}>{money(r.price)}</Price></strong></div>
  <div className="vrange">{r.scenarios.map((v:any,i:number)=><button key={v.name} onClick={()=>choose(i)} aria-pressed={scenario===i}>
  <span>{t(v.name)}</span><div><i style={{width:100*v.value/scale+'%'}}/><b style={{left:100*r.price/scale+'%'}}/></div><span>{money(v.value)}</span></button>)}</div>
  <small>{zh?'竖线为股价，横条为估值。切换情景查看下方预测。空值表示持续经营模型不适用。':'The vertical line marks the share price; bars show valuations. Select a scenario to view its forecast. Blank values mean the going-concern model is not applicable.'}</small>
  <div className="vfacts"><div><small>{zh?'基准安全边际':'Base Margin of Safety'}</small><b>{pct(r.mos)}</b></div><div><small>{zh?'基准价值 × 75%':'Base Value × 75%'}</small><b>{money(r.threshold)}</b></div><div><small>{zh?'现价隐含营业利润率':'Price-implied Operating Margin'}</small><b>{pct(r.requiredMargin)}</b></div></div>
- <p>{zh?'基准营业利润率':'Base operating margin'} {pct(b.target)}。{zh?'若回到近':'If it returns to the'} {b.history} {zh?'个财年中位数':'fiscal-year median of'} {pct(b.opHist)}{zh?'，其他基准假设不变，':' with other base assumptions unchanged, '}{r.cycle==null?(zh?'模型无法支持正的持续经营估值。':'the model cannot support a positive going-concern valuation.'):(zh?'每股价值为 ':'value per share is ')+money(r.cycle)+' '+r.currency+(zh?'。':'.')}</p>
+ <p>{zh?'基准营业利润率':'Base operating margin'} {pct(b.target)}。{zh?'若回到近':'If it returns to the'} {b.history} {zh?'个财年中位数':'fiscal-year median of'} {pct(b.opHist)}{zh?'，其他基准假设不变，':' with other base assumptions unchanged, '}{r.cycle==null?(zh?'模型无法支持正的持续经营估值。':'the model cannot support a positive going-concern valuation.'):(zh?'每股价值为 ':'value per share is ')+money(r.cycle)+' '+t(r.currency)+(zh?'。':'.')}</p>
  </>}
  {b&&<>
- <h3>{s?t(s.name)+(zh?'预测 · 五年':' Forecast · Five Years'):(zh?'盈利试算 · 暂缓估值':'Earnings Scenario · Valuation Deferred')}　<small>{zh?'金额为亿':'Amounts in 100m'} {r.unit}，{zh?'每股为':'per share in'} {r.currency}</small></h3>
+ <h3>{s?t(s.name)+(zh?'预测 · 五年':' Forecast · Five Years'):(zh?'盈利试算 · 暂缓估值':'Earnings Scenario · Valuation Deferred')}　<small>{zh?'金额为亿':'Amounts in 100m'} {t(r.unit)}，{zh?'每股为':'per share in'} {t(r.currency)}</small></h3>
  <small>{zh?'滚动期截至':'Trailing period ends'} {r.period}{zh?'（数据商月末口径）。第 1 年从该期末起算，属于模型假设。':' (vendor month-end basis). Year 1 starts after that date and is a model assumption.'}</small>
  <div className="scroll"><table><thead><tr><th>{zh?'期间':'Period'}</th><th>{zh?'营收':'Revenue'}</th><th>{zh?'归母':'Net Income'}</th>{s&&<><th>{zh?'每股盈利':'EPS'}</th><th>FCFF</th></>}</tr></thead>
  <tbody><tr><td>{zh?'近 12 个月':'Last 12 Months'}</td><td>{yi(b.sales)}</td><td>{yi(b.profit)}</td>{s&&<><td>—</td><td>—</td></>}</tr>
  {(s?.years||r.earnings).map((y:any,i:number)=><tr key={i}><td>{zh?'第 '+(i+1)+' 年':'Year '+(i+1)}</td><td>{yi(y.sales)}</td><td>{yi(y.net)}</td>{s&&<><td>{money(y.eps)}</td><td>{yi(y.fcff)}</td></>}</tr>)}</tbody></table></div>
- <p>{zh?'近十二个月自由现金流':'Trailing twelve-month FCF'} {yi(b.fcf)} {zh?'亿':'00m'} {r.unit}，{zh?'近':'positive in'} {b.profitable} {zh?'个财年有':'of the last'} {b.history} {zh?'年为正':'fiscal years'}。{zh?'历史自由现金流按数据商经营现金流减资本开支，预测 FCFF 按税后经营利润减净再投资。':'Historical FCF is vendor operating cash flow less capital expenditure. Forecast FCFF is NOPAT less net reinvestment.'}</p>
+ <p>{zh?'近十二个月自由现金流':'Trailing twelve-month FCF'} {yi(b.fcf)} {zh?'亿':'00m'} {t(r.unit)}，{zh?'近':'positive in'} {b.profitable} {zh?'个财年有':'of the last'} {b.history} {zh?'年为正':'fiscal years'}。{zh?'历史自由现金流按数据商经营现金流减资本开支，预测 FCFF 按税后经营利润减净再投资。':'Historical FCF is vendor operating cash flow less capital expenditure. Forecast FCFF is NOPAT less net reinvestment.'}</p>
  {s&&<details><summary>{zh?'查看增长、再投资、折现与股本':'Growth, Reinvestment, Discounting & Share Count'}</summary>
- <p>{zh?'首年增长':'Year 1 growth'} {pct(s.growth)}，{zh?'营业利润率':'operating margin'} {pct(s.margin)}，{zh?'税率':'tax rate'} {pct(b.tax)}{b.taxDefault?(zh?'（假设）':' (assumed)'):''}。{zh?'第 1 年税后营业利润':'Year 1 NOPAT'} {yi(s.years[0].nopat)}，{zh?'净再投资':'net reinvestment'} {yi(s.years[0].reinvest)} {zh?'亿':'00m'} {r.unit}。{zh?'投入资本周转':'Invested-capital turnover'} {money(b.turnover)}×，{zh?'净再投资强度':'net reinvestment intensity'} {pct(b.intensity)}。</p>
- <p>{zh?'折现率':'Discount rate'} {pct(s.rate)}，{zh?'永续增长':'perpetual growth'} {pct(s.g)}，{zh?'稳态资本回报率':'steady-state ROIC'} {pct(b.roic)}。{zh?'前五年现值':'PV of first five years'} {yi(s.pv)}，{zh?'终值现值':'PV of terminal value'} {yi(s.tv)}，{zh?'企业价值':'enterprise value'} {yi(s.ev)} {zh?'亿':'00m'} {r.unit}。</p>
- <p>{zh?'资产负债表':'Balance sheet'} {r.balance}。{zh?'加现金':'Add cash'}{!b.cashOnly?(zh?'及短期投资':' and short-term investments'):''} {yi(b.cash)}，{zh?'减债务':'less debt'} {yi(b.debt)}、{zh?'少数股东权益':'noncontrolling interests'} {yi(b.nci)}、{zh?'优先股':'preferred stock'} {b.preferred==null?(zh?'未单列，未另扣':'not separately reported or deducted'):yi(b.preferred)}。{zh?'股权价值':'Equity value'} {yi(s.equity)} {zh?'亿':'00m'} {r.unit}。</p>
- <p>{zh?'股数':'Shares'} {yi(b.shares)} {zh?'亿股':'00m'}{b.filing?(zh?'（当季摊薄加权平均股数）':' (quarterly diluted weighted average)'):(zh?'（普通股近似，未预测稀释）':' (common-share approximation; future dilution not forecast)')}，{zh?'拆股因子':'split factor'} {b.factor}，{zh?'每份对应':'shares per unit'} {b.adr}。1 {r.unit} = {b.fx.toFixed(5)} {r.currency}。</p>
+ <p>{zh?'首年增长':'Year 1 growth'} {pct(s.growth)}，{zh?'营业利润率':'operating margin'} {pct(s.margin)}，{zh?'税率':'tax rate'} {pct(b.tax)}{b.taxDefault?(zh?'（假设）':' (assumed)'):''}。{zh?'第 1 年税后营业利润':'Year 1 NOPAT'} {yi(s.years[0].nopat)}，{zh?'净再投资':'net reinvestment'} {yi(s.years[0].reinvest)} {zh?'亿':'00m'} {t(r.unit)}。{zh?'投入资本周转':'Invested-capital turnover'} {money(b.turnover)}×，{zh?'净再投资强度':'net reinvestment intensity'} {pct(b.intensity)}。</p>
+ <p>{zh?'折现率':'Discount rate'} {pct(s.rate)}，{zh?'永续增长':'perpetual growth'} {pct(s.g)}，{zh?'稳态资本回报率':'steady-state ROIC'} {pct(b.roic)}。{zh?'前五年现值':'PV of first five years'} {yi(s.pv)}，{zh?'终值现值':'PV of terminal value'} {yi(s.tv)}，{zh?'企业价值':'enterprise value'} {yi(s.ev)} {zh?'亿':'00m'} {t(r.unit)}。</p>
+ <p>{zh?'资产负债表':'Balance sheet'} {r.balance}。{zh?'加现金':'Add cash'}{!b.cashOnly?(zh?'及短期投资':' and short-term investments'):''} {yi(b.cash)}，{zh?'减债务':'less debt'} {yi(b.debt)}、{zh?'少数股东权益':'noncontrolling interests'} {yi(b.nci)}、{zh?'优先股':'preferred stock'} {b.preferred==null?(zh?'未单列，未另扣':'not separately reported or deducted'):yi(b.preferred)}。{zh?'股权价值':'Equity value'} {yi(s.equity)} {zh?'亿':'00m'} {t(r.unit)}。</p>
+ <p>{zh?'股数':'Shares'} {yi(b.shares)} {zh?'亿股':'00m'}{b.filing?(zh?'（当季摊薄加权平均股数）':' (quarterly diluted weighted average)'):(zh?'（普通股近似，未预测稀释）':' (common-share approximation; future dilution not forecast)')}，{zh?'拆股因子':'split factor'} {b.factor}，{zh?'每份对应':'shares per unit'} {b.adr}。1 {t(r.unit)} = {b.fx.toFixed(5)} {t(r.currency)}。</p>
  <p>{zh?'只改变基准折现率。':'Only the base discount rate changes. '}{r.sensitivity.map((v:any,i:number)=>pct(b.wacc+(i-1)/100)+' → '+money(v)).join('　')}</p>
  </details>}
  </>}
- <h3>{zh?'下次核实':'Next Verification'}</h3><p>{r.question}</p>
+ <h3>{zh?'下次核实':'Next Verification'}</h3><p>{t(r.question)}</p>
  <div className="vlinks"><a href={yf+'financials/'} target="_blank" rel="noreferrer">{zh?'损益表 ↗':'Income Statement ↗'}</a>
  <a href={yf+'cash-flow/'} target="_blank" rel="noreferrer">{zh?'现金流量表 ↗':'Cash-flow Statement ↗'}</a><a href={yf+'balance-sheet/'} target="_blank" rel="noreferrer">{zh?'资产负债表 ↗':'Balance Sheet ↗'}</a>
  {b?.filing&&<a href="https://investor.nvidia.com/files/doc_financials/2027/Q327/Supplemental-Financial-Information-NVDA-2027-Q3.pdf" target="_blank" rel="noreferrer">{zh?'英伟达补充披露 ↗':'NVIDIA Supplemental Disclosure ↗'}</a>}
@@ -121,7 +121,7 @@ export function Valuation({data,demo,target,open}:any){
  <div className="vrow"><small>{zh?'匹配':'Matches'} {filtered.length}　·　{zh?'每股按交易币种':'Per-share values use trading currency'}</small><button className="textlink" onClick={()=>change('')}>{zh?'重置':'Reset'}</button></div>
  <div className="vscroll" ref={list}><table><thead><tr><th>{zh?'公司':'Company'}</th><th>{zh?'收盘':'Close'}</th><th>{zh?'基准':'Base'}</th><th>{zh?'判断':'Assessment'}</th></tr></thead>
  <tbody>{filtered.map((x:any)=><tr key={x.t} data-value={x.t} onClick={()=>select(x.t)} aria-selected={r?.t===x.t}>
- <td><button className="textlink">{x.n}</button><small>{x.t}　{x.currency}</small></td><td><Price code={x.t} day={data.end} price={x.price} currency={x.m}>{money(x.price)}</Price></td><td>{money(x.scenarios?.[1].value)}</td>
+ <td><button className="textlink">{t(x.n)}</button><small>{x.t}　{t(x.currency)}</small></td><td><Price code={x.t} day={data.end} price={x.price} currency={x.m}>{money(x.price)}</Price></td><td>{money(x.scenarios?.[1].value)}</td>
  <td>{t(x.decision)}<small>{t(x.tag)}</small></td></tr>)}</tbody></table></div></article>
  <div ref={detail}>{r?<Detail day={data.end} key={r.t} r={r} open={open}/>:<article>{status==='可考虑买入'?(zh?'本轮没有公司通过全部检查。可以查看「等待」了解还缺哪些条件。':'No company passed every check this round. Review Wait to see the missing conditions.'):(zh?'没有匹配结果，请重置筛选。':'No matches. Reset the filters.')}</article>}</div>
  </div></div>

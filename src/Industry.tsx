@@ -45,16 +45,16 @@ function SectorTabs({id,change,all=false}:{id:string,change:(s:string)=>void,all
  <button key={s} aria-pressed={id===s} onClick={()=>change(s)}>{s?t(s):(lang==='zh'?'全部行业':'All Industries')}</button>)}</div>
 }
 
-function StoryRow({x,map,sector}:{x:Story,map:Props['map'],sector:string}){
- const {lang}=useI18n(),zh=lang==='zh'
+function StoryRow({x,map,sector,original=false}:{x:Story,map:Props['map'],sector:string,original?:boolean}){
+ const {lang,t}=useI18n(),zh=lang==='zh',raw=original&&!zh
  const link=x.links?.find(([k])=>k===sector)||x.links?.[0]
- return <div className="story">
- <div className="cflex"><small><time>{x.date}</time>　{x.source}</small><small className="ctype">{x.kind}</small></div>
- <h3><a href={x.url} target="_blank" rel="noreferrer">{x.title} ↗</a></h3>
- {x.body&&<p>{x.body}</p>}
- {x.watch&&<p className="watchpoint"><b>{zh?'研究问题　':'Research Question　'}</b>{x.watch}</p>}
- <div className="cflex"><small>{x.sectors.join(' · ')}</small>
- {link?<button className="textlink" onClick={()=>map(String(link[0]),Number(link[1]))}>{graph(String(link[0])).nodes[Number(link[1])].name} →</button>:
+ return <div className="story" data-original-text={raw?'feed':undefined}>
+ <div className="cflex"><small><time>{x.date}</time>　{raw?(zh?'':'Original source · '):''}{t(x.source)}</small><small className="ctype">{raw?(zh?'':'Original headline · '):''}{t(x.kind)}</small></div>
+ <h3><a href={x.url} target="_blank" rel="noreferrer">{raw?x.title:t(x.title)} ↗</a></h3>
+ {x.body&&<p>{raw?x.body:t(x.body)}</p>}
+ {x.watch&&<p className="watchpoint"><b>{zh?'研究问题　':'Research Question　'}</b>{raw?x.watch:t(x.watch)}</p>}
+ <div className="cflex"><small>{x.sectors.map(t).join(' · ')}</small>
+ {link?<button className="textlink" onClick={()=>map(String(link[0]),Number(link[1]))}>{t(graph(String(link[0])).nodes[Number(link[1])].name)} →</button>:
  <button className="textlink" onClick={()=>map(sector||x.sectors[0],0)}>{zh?'查看产业链 →':'View Industry Map →'}</button>}</div>
  </div>
 }
@@ -89,7 +89,7 @@ function Library({selection,map,feed,auto}:{selection:Route,map:Props['map'],fee
  <button className="textlink" onClick={reset}>{zh?'重置':'Reset'}</button></div>
  <small>{tab==='精选解读'?(zh?'按来源发布日期排序。标题直达原文，下方研究问题供进一步核实。':'Sorted by source publication date. Titles link to originals; research questions require further verification.'):(zh?'公开订阅按原始标题自动归类，可能误分。保留近 90 天的线索，不计入盈利预测。':'Public feeds are categorized automatically from original titles and may be misclassified. Leads are retained for 90 days and excluded from earnings forecasts.')}
  {failed.length>0?(zh?' 当前未更新 ':' Not updated: ')+failed.map(([s])=>s).join(zh?'、':', ')+(zh?'，保留旧记录。':'; previous records retained.'):''}</small>
- <div className="newsgrid">{rows.slice(0,limit).map((x:Story)=><StoryRow key={x.url} x={x} sector={sector} map={map}/>)}</div>
+ <div className="newsgrid">{rows.slice(0,limit).map((x:Story)=><StoryRow key={x.url} x={x} sector={sector} map={map} original={tab==='订阅线索'}/>)}</div>
  {!rows.length&&<p>{zh?'当前筛选没有匹配条目。请切换上方栏目，或重置筛选。':'No items match. Switch tabs or reset the filters.'}</p>}
  {rows.length>limit&&<button className="soft" onClick={()=>more(limit+12)}>{zh?'再看 ':'Show '} {Math.min(12,rows.length-limit)} {zh?' 条':' more'}</button>}
  </article></div>
@@ -106,7 +106,7 @@ function Wires({edges,active}:{edges:number[][],active:number}){
 }
 
 export function ChainDesk(props:Props){
- const {lang}=useI18n(),zh=lang==='zh'
+ const {lang,t}=useI18n(),zh=lang==='zh'
  const {selection,map,news,open,demo}=props
  const feed=useResources()
  const auto=(feed?.items||[]).filter(x=>x.url.startsWith('https://')&&!originals.has(canonical(x.url)))
@@ -121,26 +121,26 @@ export function ChainDesk(props:Props){
  return <div className="chainlab">
  <SectorTabs id={g.id} change={s=>map(s,0)}/>
  <article className="mapframe">
- <div className="cflex"><h2>{g.title}</h2><button className="soft" onClick={()=>news(g.id)}>{zh?'信息资源库':'Research Library'} · {articles.length} {zh?'条精选':'curated items'} ↗</button></div>
- <p>{g.summary}</p>
- <div className="stageheads">{g.stages.map((s,i)=><small key={s}>0{i+1}　{s}</small>)}</div>
+ <div className="cflex"><h2>{t(g.title)}</h2><button className="soft" onClick={()=>news(g.id)}>{zh?'信息资源库':'Research Library'} · {articles.length} {zh?'条精选':'curated items'} ↗</button></div>
+ <p>{t(g.summary)}</p>
+ <div className="stageheads">{g.stages.map((s,i)=><small key={s}>0{i+1}　{t(s)}</small>)}</div>
  <div className="chainmap">
  <Wires edges={g.edges} active={index}/>
  {g.nodes.map((n,i)=><React.Fragment key={n.name}>
- {i%2===0&&<small className="mstage">0{1+i/2}　{g.stages[i/2]}</small>}
+ {i%2===0&&<small className="mstage">0{1+i/2}　{t(g.stages[i/2])}</small>}
  <button data-node={i} aria-pressed={i===index} className={related.has(i)?'neighbor':''} onClick={()=>{jump(i);if(window.innerWidth<=760)requestAnimationFrame(()=>document.querySelector('.nodeinfo')?.scrollIntoView({block:'nearest'}))}}>
- <span><b>{n.name}</b><i>{size(i+1)}</i></span>
- <small>{[...new Set(n.tickers.map(t=>directory.get(t)!.n))].slice(0,2).join(' · ')}</small>
- <em>{n.metric}</em></button>
+ <span><b>{t(n.name)}</b><i>{size(i+1)}</i></span>
+ <small>{[...new Set(n.tickers.map(t=>directory.get(t)!.n))].slice(0,2).map(t).join(' · ')}</small>
+ <em>{t(n.metric)}</em></button>
  </React.Fragment>)}</div>
  <small>{zh?'跨行业示例共':'Cross-industry examples include'} {companies.size} {zh?'家公司。箭头表示环节间的投入与用途，不能据此认定企业间存在供货合同。':'companies. Arrows explain inputs and uses between stages; they do not establish supply contracts between companies.'}</small>
  </article>
  <div className="clower"><article className="nodeinfo">
- <small>{g.id}　/　{size(index+1)}</small><h2>{node.name}</h2>
- <p>{node.desc}</p><p><b>{zh?'看什么　':'What to Check　'}</b>{node.metric}</p>
- <div className="cpeers">{g.edges.filter(e=>e.includes(index)).map(([a,b])=><button className="textlink" key={a+'-'+b} onClick={()=>jump(a===index?b:a)}>{a===index?(zh?'流向 ':'Flows to '):(zh?'来自 ':'From ')}{g.nodes[a===index?b:a].name}</button>)}</div>
+ <small>{t(g.id)}　/　{size(index+1)}</small><h2>{t(node.name)}</h2>
+ <p>{t(node.desc)}</p><p><b>{zh?'看什么　':'What to Check　'}</b>{t(node.metric)}</p>
+ <div className="cpeers">{g.edges.filter(e=>e.includes(index)).map(([a,b])=><button className="textlink" key={a+'-'+b} onClick={()=>jump(a===index?b:a)}>{a===index?(zh?'流向 ':'Flows to '):(zh?'来自 ':'From ')}{t(g.nodes[a===index?b:a].name)}</button>)}</div>
  <h3>{zh?'研究池公司':'Research Universe'}　<small>{demo?(zh?'切换实测模式可打开档案':'Switch to Live Market to open profiles'):(zh?'点击查看公司档案':'Select a company to open its profile')}</small></h3>
- {node.tickers.map(t=>{const item=directory.get(t)!;return <button className="cticker" key={t} disabled={demo} onClick={()=>open(t)}><b>{item.n}</b><small>{item.angle}</small><em>{t} ↗</em></button>})}
+ {node.tickers.map(ticker=>{const item=directory.get(ticker)!;return <button className="cticker" key={ticker} disabled={demo} onClick={()=>open(ticker)}><b>{t(item.n)}</b><small>{t(item.angle)}</small><em>{ticker} ↗</em></button>})}
  </article>
  <article><div className="cflex"><h3>{specific.length?(zh?'环节动态':'Stage Updates'):(zh?'行业动态':'Industry Updates')}</h3><button className="textlink" onClick={()=>news(g.id)}>{zh?'全部资讯 →':'All Research →'}</button></div>
  {(specific.length?specific:articles).slice(0,2).map(x=><StoryRow key={x.url} x={x} sector={g.id} map={map}/>)}

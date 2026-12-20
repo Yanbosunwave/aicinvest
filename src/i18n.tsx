@@ -1,9 +1,40 @@
 import React,{createContext,useContext,useEffect,useState} from 'react'
+import catalog from './catalog.json'
+import chains from './chains.json'
+import highlights from './highlights.json'
+import companiesEn from './locales/companies-en.json'
+import chainsEn from './locales/chains-en.json'
+import researchEn from './locales/research-en.json'
+import operationsEn from './locales/operations-en.json'
+import valuationEn from './locales/valuation-en.json'
+import reviewsEn from './locales/reviews-en.json'
+import runtimeEnMap from './locales/runtime-en.json'
+import {runtimeEn} from './locales/runtime'
+
+const contentEn:Record<string,string>={}
+for(const row of catalog){
+ const translated=(companiesEn as any)[row.t]
+ if(translated)for(const key of ['n','angle','question'])contentEn[row[key]]=translated[key]
+}
+for(const row of chains){
+ const translated=(chainsEn as any)[row.id]
+ if(!translated)continue
+ contentEn[row.title]=translated.title
+ contentEn[row.summary]=translated.summary
+ row.stages.forEach((x,i)=>contentEn[x]=translated.stages[i])
+ row.nodes.forEach((x,i)=>{for(const key of ['name','desc','metric'])contentEn[x[key]]=translated.nodes[i][key]})
+}
+for(const row of highlights){
+ const translated=(researchEn as any)[row.url]
+ if(translated)for(const key of ['source','title','body','watch'])contentEn[row[key]]=translated[key]
+}
 
 export type Language='en'|'zh'
 type I18n={lang:Language,setLang:(lang:Language)=>void,t:(text:string)=>string}
 const Context=createContext<I18n>({lang:'en',setLang:()=>{},t:(text)=>text})
 const en:Record<string,string>={
+ ...contentEn,...operationsEn,...valuationEn,...reviewsEn,...runtimeEnMap,
+ '越疆(一百)':'Dobot','Ciena科技':'Ciena','商汤-W':'SenseTime','地平线机器人-W':'Horizon Robotics','百度集团-W':'Baidu','阿里巴巴-W':'Alibaba Group','京东方Ａ':'BOE Technology A','高校成果':'Academic Research','研发创新':'R&D and Innovation','企业动态':'Company News','行业报道':'Industry News',
  '投资驾驶舱':'Investment Dashboard','科技雷达':'Tech Radar','行业研究':'Industry Research','公司档案':'Company Profiles',
  '投资委员会':'Investment Committee','风险管理':'Risk Management','模拟交易':'Paper Trading','投资复盘':'Investment Review',
  'Agent 管理':'Agent Operations','估值与盈利预测':'Valuation & Earnings','产业链图谱':'Industry Maps','信息资源库':'Research Library',
@@ -52,10 +83,25 @@ const en:Record<string,string>={
  '三个月':'Three Months','近 20 日':'Last 20 Days','基准差 · 点':'Excess Return · pp','最大回撤':'Max Drawdown',
  '谨慎':'Conservative','基准':'Base','乐观':'Optimistic','批准':'Approved','修改':'Modified'
 }
+export function translateText(text:string,lang:Language){
+ if(lang==='zh'||!text)return text
+ const exact=(x:string)=>en[x]||x
+ if(en[text])return en[text]
+ if(en[text+'？'])return en[text+'？']
+ if(text.startsWith('不交易 · ')){
+  const body=text.slice(6),translated=exact(body)
+  if(translated!==body)return 'No trade · '+translated
+  const full=Object.entries(reviewsEn).find(([source])=>source.startsWith(body))
+  if(full)return 'No trade · '+full[1]+' [Abridged controller record.]'
+ }
+ const clauses=text.split('；')
+ if(clauses.length>1&&clauses.every(x=>en[x]))return clauses.map(x=>en[x]).join('; ')
+ return runtimeEn(text,exact)
+}
 export function I18nProvider({children}:{children:React.ReactNode}){
  const [lang,setLang]=useState<Language>(()=>localStorage.getItem('aic-lang')==='zh'?'zh':'en')
  useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-CN':'en';localStorage.setItem('aic-lang',lang)},[lang])
- const t=(text:string)=>lang==='en'?(en[text]||text):text
+ const t=(text:string)=>translateText(text,lang)
  return <Context.Provider value={{lang,setLang,t}}>{children}</Context.Provider>
 }
 export function useI18n(){return useContext(Context)}

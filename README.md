@@ -12,7 +12,7 @@ The workspace covers 147 tickers and 146 companies. Eight departments and 25 log
 
 The interface opens in English on first visit. Use **中 / EN** in the top bar to switch languages. The browser saves the choice locally.
 
-Controls, statuses, valuation labels, risk explanations, and the disclaimer are translated. Filings, article titles, company disclosures, department rules, and model responses remain in their original language.
+Navigation, company profiles, industry maps, curated research, department rules, committee conclusions, valuation, risk, and paper-trading content are translated. Original filings, feed headlines, and historical model responses remain in marked original-text sections; historical model responses start collapsed.
 
 ## Run locally
 
@@ -83,7 +83,8 @@ The submission archive is `EMF27E032-aic.zip`. It must include the complete, non
 ### 2026-12-20 · Bilingual workspace
 
 - Added English as the first-visit default, an in-app Chinese/English switch, and local persistence.
-- Translated navigation, forms, statuses, valuation and risk labels, and the legal disclaimer. Source evidence and model responses remain unchanged.
+- Translated navigation, forms, company and industry content, research analysis, department rules, investment conclusions, valuation, risk, trading records, and the legal disclaimer.
+- Original evidence remains unchanged in marked source-text sections. Browser tests reject unexplained Chinese in English views across live and synthetic modes.
 - Reworked this README around setup, deliverables, current limits, and release history.
 
 ### 2026-12-19 · Operations, full-universe review, and trading controls

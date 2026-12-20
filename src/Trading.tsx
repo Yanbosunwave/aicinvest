@@ -22,13 +22,13 @@ export function TradingGuide(){
 function OrderStatus({name,record}:any){
  const {lang,t}=useI18n(),zh=lang==='zh'
  const note=record.message||(zh?({待开盘:'等待有效开盘撮合',待审批:'等待创始人处理',未授权失效:'自主模拟未启用或授权代次不符',未回复失效:'审批截止前未处理',拒绝:'创始人拒绝本次模拟提案',已成交:'纸面账本已记账'} as any):({待开盘:'Waiting for a valid opening auction',待审批:'Waiting for founder approval',未授权失效:'Autonomous paper trading disabled or authority epoch mismatch',未回复失效:'Not handled before the approval deadline',拒绝:'Founder declined this paper proposal',已成交:'Recorded in the paper ledger'} as any))[record.status]||(zh?'状态已留痕，未生成真实委托':'Status recorded; no live order was generated')
- return <div className="order-account"><small>{account(name,lang)}</small><b>{t(record.status)}</b><p>{note}</p>{record.price&&<small>{zh?'成交原币价':'Execution price'} {record.price} · {t('汇率')} {record.fx}</small>}</div>
+ return <div className="order-account"><small>{account(name,lang)}</small><b>{t(record.status)}</b><p>{t(note)}</p>{record.price&&<small>{zh?'成交原币价':'Execution price'} {record.price} · {t('汇率')} {record.fx}</small>}</div>
 }
 export function OrderCard({o,names,pending,action}:any){
  const {lang,t}=useI18n(),zh=lang==='zh'
  const direction=o.qty>0?1:-1,lot=o.t==='300308'?100:o.t==='00981'?500:1
- return <article className="order-card"><div className="order-title"><div><small>{zh?'AI 投委会提案':'AI Committee Proposal'} · {t(o.sleeve)}</small><h3>{names[o.t]} · {zh?'模拟':'Paper '}{t(direction>0?'买入':'卖出')} {Math.abs(o.qty)} {t('股')}</h3></div><b>{o.t}</b></div>
- <p>{o.reason}</p><div className="order-times"><span>{zh?'提出':'Created'} {o.created.slice(0,19).replace('T',' ')}</span><span>{zh?'审批截止':'Approval deadline'} {o.due.slice(0,19).replace('T',' ')}</span><span>{t('快照')} {o.source.slice(0,10)}</span></div>
+ return <article className="order-card"><div className="order-title"><div><small>{zh?'AI 投委会提案':'AI Committee Proposal'} · {t(o.sleeve)}</small><h3>{t(names[o.t])} · {zh?'模拟':'Paper '}{t(direction>0?'买入':'卖出')} {Math.abs(o.qty)} {t('股')}</h3></div><b>{o.t}</b></div>
+ <p>{t(o.reason)}</p><div className="order-times"><span>{zh?'提出':'Created'} {o.created.slice(0,19).replace('T',' ')}</span><span>{zh?'审批截止':'Approval deadline'} {o.due.slice(0,19).replace('T',' ')}</span><span>{t('快照')} {o.source.slice(0,10)}</span></div>
  <div className="order-accounts">{['AI','CIO'].map(k=><OrderStatus key={k} name={k} record={o[k]}/>)}</div>
  {o.CIO.status=='待审批'&&<form className="approval-form" onSubmit={e=>{e.preventDefault();const input=Number(new FormData(e.currentTarget).get('qty'));const qty=input*direction;action('paper/approve',{id:o.id,qty,action:qty==o.qty?'批准':'修改'})}}>
  <label>{zh?'本次模拟'+(direction>0?'买入':'卖出')+'股数':'Paper '+(direction>0?'buy':'sell')+' quantity'}<input aria-label={zh?'审批股数':'Approval quantity'} type="number" name="qty" defaultValue={Math.abs(o.qty)} min={lot} step={lot} required/></label>
@@ -39,5 +39,5 @@ export function OrderCard({o,names,pending,action}:any){
 export function FillLedger({books,names}:any){
  const {lang,t}=useI18n(),zh=lang==='zh'
  const fills=['AI','CIO'].flatMap(k=>(books[k].fills||[]).map((x:any)=>({...x,account:k})))
- return <article className="fill-ledger"><h3>{zh?'模拟成交流水':'Paper Fill Ledger'}</h3>{fills.length?<div className="scroll"><table><thead><tr>{['账户','时间','证券','方向','数量','原币成交价','汇率','成本（人民币）'].map(x=><th key={x}>{t(x)}</th>)}</tr></thead><tbody>{fills.map((x:any)=><tr key={x.account+x.id}><td>{account(x.account,lang)}</td><td>{x.time}</td><td>{names[x.t]}<small>{x.t}</small></td><td>{t(x.qty>0?'买入':'卖出')}</td><td>{Math.abs(x.qty)} {t('股')}</td><td>{x.price}</td><td>{x.fx}</td><td>¥ {money(x.cost)}</td></tr>)}</tbody></table></div>:<p>{zh?'尚无模拟成交。只有符合签核、权限、风险及下一有效开盘条件的提案才会进入流水。':'No paper fills yet. Only proposals that satisfy approval, authority, risk, and next-valid-open requirements enter the ledger.'}</p>}</article>
+ return <article className="fill-ledger"><h3>{zh?'模拟成交流水':'Paper Fill Ledger'}</h3>{fills.length?<div className="scroll"><table><thead><tr>{['账户','时间','证券','方向','数量','原币成交价','汇率','成本（人民币）'].map(x=><th key={x}>{t(x)}</th>)}</tr></thead><tbody>{fills.map((x:any)=><tr key={x.account+x.id}><td>{account(x.account,lang)}</td><td>{t(x.time)}</td><td>{t(names[x.t])}<small>{x.t}</small></td><td>{t(x.qty>0?'买入':'卖出')}</td><td>{Math.abs(x.qty)} {t('股')}</td><td>{x.price}</td><td>{x.fx}</td><td>¥ {money(x.cost)}</td></tr>)}</tbody></table></div>:<p>{zh?'尚无模拟成交。只有符合签核、权限、风险及下一有效开盘条件的提案才会进入流水。':'No paper fills yet. Only proposals that satisfy approval, authority, risk, and next-valid-open requirements enter the ledger.'}</p>}</article>
 }

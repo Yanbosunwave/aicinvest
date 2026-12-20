@@ -5,31 +5,31 @@ import {useI18n} from './i18n'
 
 const date=(s:any)=>s?.slice(0,19).replace('T',' ')||'—'
 const money=(x:number)=>x==null?'—':x.toLocaleString('zh-CN',{maximumFractionDigits:2})
-const detail=(obj:any)=><pre>{JSON.stringify(obj,null,2)}</pre>
+const detail=(obj:any)=><pre data-original-text="source">{JSON.stringify(obj,null,2)}</pre>
 const grade=(n:number)=><b className={n>=3?'warn':''}>L{n}</b>
 function Evidence({id}:{id:string}){
  const {lang,t}=useI18n(),zh=lang==='zh'
  const [info,set]=useState<any>()
  useEffect(()=>{fetch('/api/operations?event='+id).then(r=>r.json()).then(set).catch(()=>set({}))},[id])
  if(!info?.event)return <small>{zh?'正在核对事件记录…':'Checking event record…'}</small>
- return <div className="trail">
+ return <div className="trail" data-original-text={zh?undefined:'evidence'}>
  <b>{zh?'原始证据':'Source Evidence'} · {zh?'第':'Version'} {info.event.version} {zh?'版':''}</b>
- {info.evidence.map((r:any)=><div key={r.id}>{r.url.startsWith('https://')?<a href={r.url} target="_blank" rel="noreferrer">{r.source} ↗</a>:r.source}　{r.verification}　{r.published}<details><summary>{zh?'查看原始字段':'View Raw Fields'}</summary>{detail(r)}</details></div>)}
- <p>{info.event.reason}　·　{zh?'直接涉及':'Directly affected'} {info.event.impact.direct.join(' / ')||(zh?'未匹配':'No match')}</p>
+ {info.evidence.map((r:any)=><div key={r.id}>{r.url.startsWith('https://')?<a href={r.url} target="_blank" rel="noreferrer">{r.source} ↗</a>:t(r.source)}　{t(r.verification)}　{r.published}<details><summary>{zh?'查看原始字段':'View Raw Fields'}</summary>{detail(r)}</details></div>)}
+ <p>{t(info.event.reason)}　·　{zh?'直接涉及':'Directly affected'} {info.event.impact.direct.map(t).join(' / ')||(zh?'未匹配':'No match')}</p>
  <details><summary>{zh?'产业传导与间接影响':'Industry Transmission & Indirect Impact'}</summary>{detail(info.event.impact)}</details>
- {info.jobs.map((j:any)=><details key={j.stage}><summary>{j.stage==='local'?(zh?'研究与风控复核':'Research & Risk Review'):(zh?'投委会与独立风控':'Committee & Independent Risk')} · {t(j.status)}　{j.result.note}</summary>{detail(j.result)}</details>)}
+ {info.jobs.map((j:any)=><details key={j.stage}><summary>{j.stage==='local'?(zh?'研究与风控复核':'Research & Risk Review'):(zh?'投委会与独立风控':'Committee & Independent Risk')} · {t(j.status)}　{t(j.result.note)}</summary>{detail(j.result)}</details>)}
  <details><summary>{zh?'审议':'Reviews'} {info.decisions.length} · {zh?'模拟提案':'Paper proposals'} {info.orders.length}</summary>{detail([...info.decisions,...info.orders])}</details>
  </div>
 }
 function Job({j}:any){
  const {lang,t}=useI18n(),zh=lang==='zh'
  const [open,set]=useState(false)
- return <details onToggle={e=>set(e.currentTarget.open)}><summary>{t(j.status)}　{j.stage==='local'?(zh?'本地研究':'Local Research'):t('投资委员会')}　{j.title} · {date(j.updated)}</summary>{open&&<Evidence id={j.event}/>}</details>
+ return <details onToggle={e=>set(e.currentTarget.open)}><summary>{t(j.status)}　{j.stage==='local'?(zh?'本地研究':'Local Research'):t('投资委员会')}　{t(j.title)} · {date(j.updated)}</summary>{open&&<Evidence id={j.event}/>}</details>
 }
 function Event({e}:{e:any}){
- const {t}=useI18n()
+ const {lang,t}=useI18n(),zh=lang==='zh'
  const [open,set]=useState(false)
- return <details onToggle={x=>set(x.currentTarget.open)}><summary>{grade(e.level)}　{e.title}　<small>{e.impact.sectors.map(t).join(' / ')} · {date(e.stamp)}</small></summary>{open&&<Evidence id={e.id}/>}</details>
+ return <details onToggle={x=>set(x.currentTarget.open)} data-original-text={zh?undefined:'filing'}><summary>{grade(e.level)}　{zh?'':'Original filing · '}{t(e.title)}　<small>{e.impact.sectors.map(t).join(' / ')} · {date(e.stamp)}</small></summary>{open&&<Evidence id={e.id}/>}</details>
 }
 
 export function Operations({page,d,action,go,pending}:any){
@@ -58,18 +58,18 @@ export function Operations({page,d,action,go,pending}:any){
  </article>
  const decisions=<article><h3>{zh?'审议轨迹 · 今日':'Review Trail · Today'} {o.reviewCount} {zh?'项决策':'decisions'} · {o.researchCount} {zh?'条研究':'research records'}</h3>
  {o.reviews.length===0&&<p>{zh?'新版尚无审议记录。历史模型意见仍保留在投委会。':'No reviews under the new workflow. Historical model opinions remain in the Investment Committee.'}</p>}
- {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {r.state}</b>　{r.action}　{r.record.check}</summary>
- <p>{zh?'持股':'Position'} {r.record.current} → {r.record.target}　{zh?'预计金额':'Estimated value'} ¥{money(r.record.amount)}　{r.record.invalidate}</p>{detail(r.record)}</details>)}</article>
+ {o.reviews.map((r:any)=><details key={r.id}><summary>{date(r.stamp)}　<b>{r.t} · {tr(r.state)}</b>　{tr(r.action)}　{tr(r.record.check)}</summary>
+ <p>{zh?'持股':'Position'} {r.record.current} → {r.record.target}　{zh?'预计金额':'Estimated value'} ¥{money(r.record.amount)}　{tr(r.record.invalidate)}</p>{detail(r.record)}</details>)}</article>
  return <div className="ops">
  {o.sources.some((s:any)=>!s.retired&&s.failures>=3)&&<article className="urgent">{zh?'数据源连续失败':'Repeated Source Failures'}　{o.sources.filter((s:any)=>!s.retired&&s.failures>=3).map((s:any)=>s.name+' · '+s.error).join('，')}</article>}
- {o.alerts.length>0&&<article className="urgent"><strong>{zh?'重大风险 · L4':'Major Risk · L4'}</strong>　{o.alerts.join('　')}</article>}
+ {o.alerts.length>0&&<article className="urgent"><strong>{zh?'重大风险 · L4':'Major Risk · L4'}</strong>　{o.alerts.map(tr).join(' · ')}</article>}
  {page===0&&<article className="dispatch"><div className="opshead"><strong>{b?b.day+(zh?' ｜ 智研资本每日简报':' | AIC Invest Daily Brief')+(b.detail.late?(zh?' · 补报':' · Late Report'):''):(zh?'今日工作记录 · 尚未结报':'Today’s Work Record · Not Closed')}</strong>
  <button className="soft" onClick={()=>go(8)}>{o.active?(zh?'监控运行中':'Monitor Active'):(zh?'监控心跳待核':'Heartbeat Unverified')}　{zh?'市场监测 ↗':'Market Monitoring ↗'}</button></div>
- <details><summary>{b?.body||o.preview}</summary>
+ <details><summary>{tr(b?.body||o.preview)}</summary>
  <small>{tr('北京时间')} · {b?date(b.start)+' — '+date(b.cutoff)+(zh?'（不含）':' (exclusive)'):(zh?'首份简报将在晚间工作流后归档':'The first brief is archived after the evening workflow')}</small>
- {b&&<><p>{zh?'行情交易日':'Market Sessions'}　{Object.entries(b.detail.sessions).map(([k,v]:any)=>k+' '+v.join(' / ')).join('　')||tr('待核')}</p>
+ {b&&<><p>{zh?'行情交易日':'Market Sessions'}　{Object.entries(b.detail.sessions).map(([k,v]:any)=>tr(k)+' '+v.join(' / ')).join('　')||tr('待核')}</p>
  <p>{zh?'持仓检查':'Position Checks'} {b.detail.riskChecks} {zh?'轮':'rounds'}　{zh?'异常来源':'Failed Sources'} {b.detail.failures.join('、')||(zh?'无已记录异常':'No recorded failures')}</p>
- {b.detail.important.map((i:any)=><details key={i.id}><summary>{i.title}</summary><Evidence id={i.id}/></details>)}
+ {b.detail.important.map((i:any)=><details key={i.id} data-original-text={zh?undefined:'filing'}><summary>{zh?'':'Original filing · '}{i.title}</summary><Evidence id={i.id}/></details>)}
  {detail(b.detail)}</>}</details>
  {o.days.length>0&&<select value={day} onChange={e=>pickDay(e.target.value)} aria-label={zh?'历史简报':'Historical briefs'}><option value="">{zh?'最新简报':'Latest Brief'}</option>{o.days.map((s:string)=><option key={s}>{s}</option>)}</select>}</article>}
  {page===8&&<>
@@ -85,26 +85,26 @@ export function Operations({page,d,action,go,pending}:any){
  <article className="observation"><div className="opshead"><h3>{zh?'全池分层观察':'Tiered Full-universe Observation'}</h3><b>{zh?'最近五角色':'Latest Five-role Reviews'} {o.observation.committee} / {o.observation.limit}</b></div>
  <p>{o.observation.codes} {zh?'个证券代码':'tickers'}、{o.observation.companies} {zh?'家公司':'companies'}　·　{zh?'有效行情':'Valid Quotes'} {o.observation.quoted}　·　{zh?'本地研究':'Local Research'} {o.observation.local}　·　{zh?'待补行情':'Pending Quotes'} {o.observation.pending}</p>
  <div className="sector-review">{o.observation.sectors.map((s:any)=><div key={s.name}><strong>{tr(s.name)}</strong><small>{zh?'行情':'Quotes'} {s.quoted}/{s.total}</small><b>{s.selected?(zh?'五角色 · ':'Five roles · ')+s.selected:(zh?'本地持续跟踪':'Continuous Local Tracking')}</b></div>)}</div>
- <small>{o.observation.note}<br/>{zh?'模拟交易授权池仍为':'Paper-trading authorization remains limited to'} {o.observation.tradePool.join(' / ')}。</small></article>
+ <small>{tr(o.observation.note)}<br/>{zh?'模拟交易授权池仍为':'Paper-trading authorization remains limited to'} {o.observation.tradePool.join(' / ')}。</small></article>
  <article><h3>{zh?'公司组织架构':'Organization'}</h3><div className="orgline">{zh?'黄彦博':'Yanbo Huang'} · Founder & CIO　→　AI COO · {zh?'规则调度与预算检查':'Rule Scheduling & Budget Controls'}</div>
- <div className="sourcegrid org">{o.departments.map((r:any)=><div key={r.code}><div className="opshead"><strong>{r.code}　{r.name}</strong><b>{r.status}</b></div>
- <p>{r.posts.join('　')}</p><small>{r.flow}<br/>{r.task||r.kpi+' '+r.count}<br/>{zh?'最近成果':'Latest Output'} {date(r.last)}</small>
- <details className="department-logic"><summary>{zh?'完整投资逻辑':'Complete Investment Logic'} · {r.postDetails.length} {zh?'个岗位':'roles'}</summary><p>{r.principle}</p>
- <small>{zh?'输入':'Inputs'}　{r.inputs}</small><ol>{r.steps.map((s:string)=><li key={s}>{s}</li>)}</ol>
- <div className="postlogic">{r.postDetails.map((p:any)=><div key={p.code}><b>{p.code} {p.name}</b><p>{p.rule}</p></div>)}</div>
- <p><b>{zh?'交付':'Deliverables'}</b>　{r.output}</p><p className="logic-stop"><b>{zh?'停止与否决':'Stop & Veto Conditions'}</b>　{r.stop}</p></details>
- <details><summary>{zh?'工具与成本':'Tools & Costs'}</summary><p>{r.skills}</p>{r.failure}
+ <div className="sourcegrid org">{o.departments.map((r:any)=><div key={r.code}><div className="opshead"><strong>{r.code}　{tr(r.name)}</strong><b>{tr(r.status)}</b></div>
+ <p>{r.posts.map(tr).join(' · ')}</p><small>{tr(r.flow)}<br/>{r.task?<span data-original-text={zh?undefined:'filing'}>{zh?'':'Original filing · '}{r.task}</span>:tr(r.kpi)+' '+r.count}<br/>{zh?'最近成果':'Latest Output'} {date(r.last)}</small>
+ <details className="department-logic"><summary>{zh?'完整投资逻辑':'Complete Investment Logic'} · {r.postDetails.length} {zh?'个岗位':'roles'}</summary><p>{tr(r.principle)}</p>
+ <small>{zh?'输入':'Inputs'}　{tr(r.inputs)}</small><ol>{r.steps.map((s:string)=><li key={s}>{tr(s)}</li>)}</ol>
+ <div className="postlogic">{r.postDetails.map((p:any)=><div key={p.code}><b>{p.code} {tr(p.name)}</b><p>{tr(p.rule)}</p></div>)}</div>
+ <p><b>{zh?'交付':'Deliverables'}</b>　{tr(r.output)}</p><p className="logic-stop"><b>{zh?'停止与否决':'Stop & Veto Conditions'}</b>　{tr(r.stop)}</p></details>
+ <details><summary>{zh?'工具与成本':'Tools & Costs'}</summary><p>{tr(r.skills)}</p>{tr(r.failure)}
  {r.calls.length?r.calls.map((x:any)=><p key={x.model}>{x.model} · {zh?'有效':'Valid'} {x.ok}/{x.n} · ¥{x.cost}</p>):<p>{zh?'本月无新版调用记录':'No new-workflow calls this month'}</p>}</details></div>)}</div></article>
  </>}
  {page===4&&decisions}
  {page===5&&<RiskPanel books={d.paper.books} risk={o.risk} names={d.names}/>}
  {page===6&&<>{auto}<details className="review-history"><summary>{zh?'查看今日审议轨迹':'View Today’s Review Trail'} · {o.reviewCount} {zh?'项决策':'decisions'} · {o.researchCount} {zh?'条研究':'research records'}</summary>{decisions}</details></>}
- {page===7&&<><article><h3>{zh?'组织改进中心 · 待创始人复核':'Organization Improvement · Founder Review Required'}</h3>{o.ideas.map((x:string)=><p key={x}>{x}</p>)}
+ {page===7&&<><article><h3>{zh?'组织改进中心 · 待创始人复核':'Organization Improvement · Founder Review Required'}</h3>{o.ideas.map((x:string)=><p key={x}>{tr(x)}</p>)}
  <details><summary>{zh?'归因与基准 · 双账本':'Attribution & Benchmarks · Dual Ledgers'}</summary>{detail(o.attribution)}</details>
  <details><summary>{zh?'同口径盈利预测偏差':'Comparable Earnings Forecast Errors'} · {o.errors.length}</summary>{detail(o.errors)}</details>
  <details><summary>{zh?'模型调用与异常 · 最近':'Model Calls & Errors · Latest'} {o.calls.length}</summary>{detail(o.calls)}</details>
  <h4>{zh?'投资观点历史':'Investment View History'}</h4><select aria-label={zh?'观点公司':'Viewed company'} value={t} onChange={e=>choose(e.target.value)}>{o.firms.map((s:string)=><option key={s}>{s}</option>)}</select>
  <details><summary>{zh?'20 日相对强弱 · 时间留出检验':'20-day Relative Strength · Temporal Holdout'}（{t}）</summary><p>{zh?'前 70% 与后 30% 分开统计。信号出现后下一日收盘到再下一日收盘，比较本地指数。未扣费，不能用于下单。':'The first 70% and last 30% are reported separately. Returns run from the close after a signal to the following close and are compared with the local index. Fees are excluded; results cannot be used for orders.'}</p>{detail(o.validation?.[t]||(zh?'缺可比样本':'No comparable sample'))}</details>
- {thesis.map((x:any)=><details key={x.version}><summary>{date(x.stamp)}　{x.data.view}　{x.data.hypothesis}</summary>{detail(x.data)}</details>)}</article>{decisions}</>}
+ {thesis.map((x:any)=><details key={x.version}><summary>{date(x.stamp)}　{tr(x.data.view)}　{tr(x.data.hypothesis)}</summary>{detail(x.data)}</details>)}</article>{decisions}</>}
  </div>
 }

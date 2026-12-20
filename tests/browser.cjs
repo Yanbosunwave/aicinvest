@@ -5,6 +5,22 @@ try{
 const page=await browser.newPage({viewport:{width:1440,height:960}})
 page.setDefaultTimeout(8000)
 page.on('pageerror',e=>{console.error(e);process.exitCode=1})
+async function assertEnglishText(label){
+ const lines=await page.evaluate(()=>{
+  const out=[],walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT)
+  let node
+  while(node=walker.nextNode()){
+   if(!/[\u3400-\u9fff]/.test(node.nodeValue||''))continue
+   const el=node.parentElement
+   if(!el||el.closest('[data-original-text],.language,script,style')||!el.checkVisibility()||!(node.nodeValue||'').trim())continue
+   const range=document.createRange();range.selectNode(node)
+   if(!range.getBoundingClientRect().width)continue
+   out.push((node.nodeValue||'').trim().replace(/\s+/g,' ').slice(0,240))
+  }
+  return [...new Set(out)]
+ })
+ if(lines.length)throw Error('Unexplained Chinese in English view '+label+': '+lines.join(' | '))
+}
 await page.goto(process.env.AIC_TEST_URL||'http://127.0.0.1:8766/')
 await page.waitForSelector('article')
 await page.locator('.legal-disclaimer').waitFor()
@@ -14,6 +30,17 @@ await page.waitForTimeout(800)
 if(await page.locator('nav button').count()!==12)throw Error('unexpected number of nav links')
 await page.getByRole('button',{name:'Agent Operations'}).waitFor()
 await page.screenshot({path:'.state/home-en.png'})
+for(let i=0;i<12;i++){
+ await page.locator('nav button').nth(i).click()
+ await page.waitForTimeout(150)
+ await assertEnglishText('live page '+i)
+ if(i===11){
+  await page.locator('.department-logic').evaluateAll(items=>items.forEach(x=>x.open=true))
+  await assertEnglishText('expanded department rules')
+ }
+ if(i===6&&await page.locator('.voice details[open]').count())throw Error('English model originals must start collapsed')
+}
+await page.locator('nav button').first().click()
 await page.getByRole('button',{name:'切换为中文'}).click()
 await page.getByRole('button',{name:'Agent 管理'}).waitFor()
 await page.reload()
@@ -93,6 +120,9 @@ for(const width of [390,768,1024,1366]){
  for(let i=0;i<12;i++){
   await page.locator('nav button').nth(i).click()
   if(await page.locator('h1').innerText()!==englishTitles[i])throw Error('English title '+i)
+  await page.waitForTimeout(100)
+  await assertEnglishText('demo '+width+' page '+i)
+  if(i===6&&await page.locator('.voice details[open]').count())throw Error('Demo model originals must start collapsed')
   if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+2))throw Error('English overflow '+width+' / '+i)
   if(width===390&&i===0)await page.screenshot({path:'.state/mobile-en.png',fullPage:true})
   if(width===1366&&i===0)await page.screenshot({path:'.state/desktop-en.png',fullPage:true})
